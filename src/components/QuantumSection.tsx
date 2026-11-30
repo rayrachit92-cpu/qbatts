@@ -76,14 +76,9 @@ export function QuantumSection(props: {
 function RunawayQuantumView({ modeledProbability }: { modeledProbability?: number }) {
   const s = useStore();
   const P = usePack();
-  const initialBondR = Number((1.35 + (s.soc / 100) * 0.40 + (s.defect / 100) * 0.35 + Math.max(0, (P.maxT - 25) / 120) * 0.30).toFixed(2));
-  const [bondR, setBondR] = useState(initialBondR);
-  const [iterations, setIterations] = useState(20);
-  const [seed, setSeed] = useState(42);
-
-  useEffect(() => {
-    setBondR(Number((1.35 + (s.soc / 100) * 0.40 + (s.defect / 100) * 0.35 + Math.max(0, (P.maxT - 25) / 120) * 0.30).toFixed(2)));
-  }, [s.soc, s.defect, P.maxT]);
+  const bondR = Number((1.35 + (s.soc / 100) * 0.40 + (s.defect / 100) * 0.35 + Math.max(0, (P.maxT - 25) / 120) * 0.30).toFixed(2));
+  const iterations = 20;
+  const seed = 42;
 
   const vqe = useMemo(() => computeMolecularVqe(bondR, iterations, seed), [bondR, iterations, seed]);
 
@@ -256,100 +251,6 @@ function RunawayQuantumView({ modeledProbability }: { modeledProbability?: numbe
         </div>
       </div>
 
-      {/* ROW 3: ENGINEERING APPLICATION */}
-      <div className="grid g13" style={{ marginBottom: 14 }}>
-        <Card title="MOLECULAR INTERACTION CONTROLS" sub="Variational quantum chemistry parameters for transition-state calculation">
-          <div className="sl">
-            <div className="sl-h">
-              <span>Bond distance coordinate R</span>
-              <b style={{ fontSize: 14 }}>{bondR.toFixed(2)} Å</b>
-            </div>
-            <input
-              type="range"
-              min="1.0"
-              max="2.4"
-              step="0.02"
-              value={bondR}
-              aria-label="Bond distance coordinate R"
-              onChange={e => setBondR(+e.target.value)}
-            />
-            <div className="hint">Stretches the Li-O lattice bond toward the oxygen-release transition state (R^‡ ≈ 1.85 Å).</div>
-          </div>
-
-          <div className="sl">
-            <div className="sl-h">
-              <span>VQE optimization iterations</span>
-              <b style={{ fontSize: 14 }}>{iterations}</b>
-            </div>
-            <input
-              type="range"
-              min="6"
-              max="36"
-              step="1"
-              value={iterations}
-              aria-label="VQE iterations"
-              onChange={e => setIterations(+e.target.value)}
-            />
-            <div className="hint">Variational parameter-shift circuit optimization cycles.</div>
-          </div>
-
-          <button className="btn reset" onClick={() => { setBondR(1.45); setIterations(20); setSeed(x => x + 1); }}>
-            RESET TO EQUILIBRIUM LATTICE DEFAULTS
-          </button>
-
-          <div style={{ marginTop: 14, paddingTop: 10, borderTop: '1px solid var(--line)' }}>
-            <div className="q-tag-sub" style={{ marginBottom: 6 }}>CRITICAL LATTICE COORDINATES</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontFamily: 'var(--mono)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--mut)' }}>
-                <span>Equilibrium R₀:</span><b style={{ color: 'var(--gr)' }}>1.45 Å</b>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--mut)' }}>
-                <span>Transition State R^‡:</span><b style={{ color: 'var(--am)' }}>1.85 Å</b>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--mut)' }}>
-                <span>Bond Cleavage (O₂ Release):</span><b style={{ color: 'var(--rd)' }}>2.20 Å</b>
-              </div>
-            </div>
-          </div>
-        </Card>
-
-        <div className="card">
-          <div className="q-concept-heading">
-            <span>Electronic Molecular Orbital Decomposition</span>
-            <span className="q-pill-orange">HOMO - LUMO GAP</span>
-          </div>
-          <div className="q-explanation-text">
-            Molecular orbital eigenvalues calculated at current lattice coordinate R = {bondR.toFixed(2)} Å. As bond stretching exceeds 1.70 Å, the band gap collapses, enabling spontaneous electron transfer and exothermic oxygen radical evolution.
-          </div>
-          <table className="q-table-upgraded">
-            <thead>
-              <tr><th>Orbital Designation</th><th style={{ textAlign: 'right' }}>Energy Level (eV)</th><th style={{ textAlign: 'center' }}>Occupation Status</th><th>Thermal Runaway Role</th></tr>
-            </thead>
-            <tbody>
-              {vqe.electronicLevels.map((orb, i) => (
-                <tr key={i}>
-                  <td style={{ color: 'var(--tx)', fontWeight: 600, fontFamily: 'var(--mono)' }}>{orb.orbital}</td>
-                  <td style={{ textAlign: 'right', fontWeight: 700, fontFamily: 'var(--mono)', color: orb.occupied ? 'var(--gr)' : 'var(--am)' }}>
-                    {orb.energyEv.toFixed(2)} eV
-                  </td>
-                  <td style={{ textAlign: 'center' }}>
-                    <span className={`pill ${orb.occupied ? 'ok' : 'warn'}`}>
-                      {orb.occupied ? 'Occupied (Core/Valence)' : 'Virtual (Conduction)'}
-                    </span>
-                  </td>
-                  <td style={{ color: 'var(--mut)', fontSize: 13 }}>
-                    {i === 0 ? 'Inert core electrons; chemically stable' : i === 1 ? 'Highest Occupied (HOMO); electron donor' : i === 2 ? 'Lowest Unoccupied (LUMO); accepts radical excitation' : 'High-energy anti-bonding state'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="q-relevance-box" style={{ marginTop: 12 }}>
-            <b>HOMO-LUMO Energy Gap:</b> {(vqe.electronicLevels[2].energyEv - vqe.electronicLevels[1].energyEv).toFixed(2)} eV. Under elevated pack temperature ({fmt(P.maxT)}°C) and lattice strain, this reduced gap accelerates thermal runaway triggering by {acceleration}×.
-          </div>
-        </div>
-      </div>
-
       {/* ROW 4: QUANTUM INSIGHTS */}
       <div className="card">
         <div className="q-concept-heading">
@@ -404,22 +305,9 @@ function RunawayQuantumView({ modeledProbability }: { modeledProbability?: numbe
 function MaterialsQuantumView() {
   const s = useStore();
   const P = usePack();
-  const [graphiteVol, setGraphiteVol] = useState(s.composite.graphite || 25);
-  const [pcmVol, setPcmVol] = useState(s.composite.pcm || 20);
-  const [thickMm, setThickMm] = useState(s.composite.thick || 2.0);
-
-  useEffect(() => {
-    setGraphiteVol(s.composite.graphite || 25);
-    setPcmVol(s.composite.pcm || 20);
-    setThickMm(s.composite.thick || 2.0);
-  }, [s.composite.graphite, s.composite.pcm, s.composite.thick]);
-
-  const vLA = (18.2 + 3.2 * (graphiteVol / 25)).toFixed(1);
-  const mfpLA = Math.round(400 + 350 * (graphiteVol / 25) * (2.0 / Math.max(0.5, thickMm)));
-  const vTA = (11.8 + 2.4 * (graphiteVol / 25)).toFixed(1);
-  const mfpTA = Math.round(220 + 200 * (graphiteVol / 25));
-  const vZA = (3.8 + 1.2 * (pcmVol / 20)).toFixed(1);
-  const mfpZA = Math.round(110 + 70 * (pcmVol / 20));
+  const graphiteVol = s.composite.graphite || 25;
+  const pcmVol = s.composite.pcm || 20;
+  const thickMm = s.composite.thick || 2.0;
 
   const phonon = useMemo(
     () => computePhononDos(graphiteVol, pcmVol, thickMm),
@@ -589,149 +477,10 @@ function MaterialsQuantumView() {
         </div>
       </div>
 
-      {/* ROW 3: ENGINEERING APPLICATION */}
-      <div className="grid g13" style={{ marginBottom: 14 }}>
-        <Card title="NANOCOMPOSITE FORMULATION CONTROLS" sub="Interactive material synthesis parameters for thermal pad design">
-          <div className="sl">
-            <div className="sl-h">
-              <span>Expanded Graphite Loading</span>
-              <b style={{ fontSize: 14 }}>{graphiteVol}% vol</b>
-            </div>
-            <input
-              type="range"
-              min="5"
-              max="45"
-              step="1"
-              value={graphiteVol}
-              aria-label="Graphite volume"
-              onChange={e => setGraphiteVol(+e.target.value)}
-            />
-            <div className="hint">Builds percolation network of high-conductance acoustic phonon highways.</div>
-          </div>
-
-          <div className="sl">
-            <div className="sl-h">
-              <span>Phase Change Material (PCM) Fraction</span>
-              <b style={{ fontSize: 14 }}>{pcmVol}% vol</b>
-            </div>
-            <input
-              type="range"
-              min="5"
-              max="40"
-              step="1"
-              value={pcmVol}
-              aria-label="PCM volume"
-              onChange={e => setPcmVol(+e.target.value)}
-            />
-            <div className="hint">Paraffin wax matrix providing latent heat buffer (ΔH_fus ≈ 210 kJ/kg).</div>
-          </div>
-
-          <div className="sl">
-            <div className="sl-h">
-              <span>Thermal Interface Pad Thickness</span>
-              <b style={{ fontSize: 14 }}>{thickMm.toFixed(1)} mm</b>
-            </div>
-            <input
-              type="range"
-              min="0.5"
-              max="5.0"
-              step="0.1"
-              value={thickMm}
-              aria-label="Thickness"
-              onChange={e => setThickMm(+e.target.value)}
-            />
-            <div className="hint">Ballistic transport regime dominates when thickness &lt; phonon mean free path.</div>
-          </div>
-
-          <button className="btn reset" onClick={() => { setGraphiteVol(25); setPcmVol(20); setThickMm(2.0); }}>
-            RESET TO OPTIMAL COMPOSITE DEFAULTS
-          </button>
-        </Card>
-
-        <div className="card">
-          <div className="q-concept-heading">
-            <span>Microstructural Phonon Transport Channels</span>
-            <span className="q-pill-orange">BALLISTIC VS DIFFUSIVE</span>
-          </div>
-          <div className="q-explanation-text">
-            Transport channels characterized by phonon group velocity and mean free path. Above percolation threshold (~18% vol graphite), continuous acoustic highways bypass high-resistance polymer junctions.
-          </div>
-          <table className="q-table-upgraded">
-            <thead>
-              <tr><th>Phonon Branch</th><th>Group Velocity v_g</th><th>Mean Free Path Λ</th><th>Thermal Role</th></tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td style={{ color: 'var(--cy)', fontWeight: 600, fontFamily: 'var(--mono)' }}>Longitudinal Acoustic (LA)</td>
-                <td style={{ fontFamily: 'var(--mono)', fontWeight: 700 }}>{vLA} km/s</td>
-                <td style={{ fontFamily: 'var(--mono)' }}>{mfpLA} nm</td>
-                <td style={{ color: 'var(--tx)' }}>Primary in-plane heat conduction engine</td>
-              </tr>
-              <tr>
-                <td style={{ color: 'var(--cy)', fontWeight: 600, fontFamily: 'var(--mono)' }}>Transverse Acoustic (TA)</td>
-                <td style={{ fontFamily: 'var(--mono)', fontWeight: 700 }}>{vTA} km/s</td>
-                <td style={{ fontFamily: 'var(--mono)' }}>{mfpTA} nm</td>
-                <td style={{ color: 'var(--tx)' }}>Cross-plane lateral heat dispersal</td>
-              </tr>
-              <tr>
-                <td style={{ color: 'var(--cy)', fontWeight: 600, fontFamily: 'var(--mono)' }}>Flexural Out-of-Plane (ZA)</td>
-                <td style={{ fontFamily: 'var(--mono)', fontWeight: 700 }}>{vZA} km/s</td>
-                <td style={{ fontFamily: 'var(--mono)' }}>{mfpZA} nm</td>
-                <td style={{ color: 'var(--tx)' }}>Couples to PCM matrix; facilitates latent absorption</td>
-              </tr>
-            </tbody>
-          </table>
-          <div className="q-relevance-box" style={{ marginTop: 12 }}>
-            <b>Percolation State:</b> {graphiteVol >= 18 ? 'Super-percolating network active. Direct acoustic conduction paths established between adjacent battery cells.' : 'Sub-percolating regime. Thermal transport bottlenecked by polymer matrix resistance.'}
-          </div>
-        </div>
+            <div className="q-disclaimer">
+        Classical reduced-order simulation of phonon dispersion, Bose-Einstein occupation, and Kapitza acoustic transmission. No physical quantum molecular dynamics executed.
       </div>
-
-      {/* ROW 4: QUANTUM INSIGHTS */}
-      <div className="card">
-        <div className="q-concept-heading">
-          <span>Classical Effective Medium vs. Quantum Phonon Transport</span>
-          <span className="q-pill-orange">MODEL COMPARISON</span>
-        </div>
-        <table className="q-table-upgraded">
-          <thead>
-            <tr><th>Phenomenon</th><th>Classical Maxwell-Garnett Model</th><th>Quantum Phonon DOS &amp; Kapitza Model</th><th>Engineering Significance</th></tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><b>Thermal Conductivity</b></td>
-              <td>Diffusive limit: {phonon.classicalEffectiveConductivity} W/m·K</td>
-              <td style={{ color: 'var(--gr)', fontWeight: 700 }}>Quantum ballistic: {phonon.effectiveConductivityWmK} W/m·K</td>
-              <td>Captures {enhancementPct}% enhancement from ballistic acoustic phonon propagation.</td>
-            </tr>
-            <tr>
-              <td><b>Interfacial Resistance</b></td>
-              <td>Assumes zero boundary slip</td>
-              <td>Kapitza conductance G_K = {phonon.kapitzaConductanceMWm2K} MW/m²K</td>
-              <td>Prevents dangerous local heat buildup at graphite/wax interfaces.</td>
-            </tr>
-            <tr>
-              <td><b>Percolation Transition</b></td>
-              <td>Linear volumetric scaling</td>
-              <td>Non-linear transmission jump</td>
-              <td>Identifies optimum filler ratio at 25% vol without excess mass penalty.</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <div className="q-ai-insight" style={{ marginTop: 14 }}>
-          <div className="q-ai-insight-title">AI MATERIALS NANOTECHNOLOGY INSIGHT</div>
-          <div className="q-ai-insight-text">
-            Quantum phonon DOS modeling confirms that at {graphiteVol}% graphite volume fraction, ballistic acoustic modes dominate transport across the {thickMm} mm pad, elevating effective thermal conductivity to <b>{phonon.effectiveConductivityWmK} W/m·K</b> (a <b>+{enhancementPct}%</b> advantage over classical effective medium theory). The phase change matrix ({pcmVol}% vol) acts as a high-density latent heat sink during peak cell discharge.
-          </div>
-        </div>
-
-        <div className="q-disclaimer">
-          Classical reduced-order simulation of phonon dispersion, Bose-Einstein occupation, and Kapitza acoustic transmission. No physical quantum molecular dynamics executed.
-        </div>
-      </div>
-    </div>
-  );
+    </div>  );
 }
 
 // =========================================================================
@@ -741,13 +490,8 @@ function MaterialsQuantumView() {
 function ChargingQuantumView() {
   const s = useStore();
   const P = usePack();
-  const [cRateMax, setCRateMax] = useState(s.chargeC || 2.0);
-  const [ambientT, setAmbientT] = useState(s.ambient || 25);
-
-  useEffect(() => {
-    setCRateMax(s.chargeC || 2.0);
-    setAmbientT(s.ambient || 25);
-  }, [s.chargeC, s.ambient]);
+  const cRateMax = s.chargeC || 2.0;
+  const ambientT = s.ambient || 25;
 
   const qubo = useMemo(
     () => computeChargingQuboSchedule(cRateMax, ambientT, P.soh),
@@ -755,9 +499,7 @@ function ChargingQuantumView() {
   );
 
   const selectedCand = qubo.candidateSchedules.find(c => c.selected) || qubo.candidateSchedules[0];
-  const classicalCCVMin = Number(((48 / Math.max(0.5, cRateMax)) * (1 / Math.max(0.65, P.soh))).toFixed(1));
-  const timeReductionPct = Math.max(5, Math.round((1 - selectedCand.t80Minutes / classicalCCVMin) * 100));
-
+  
   const svgW = 440, svgH = 140;
   const aPath = qubo.annealingSchedule.map((p, i) => {
     const x = (i / (qubo.annealingSchedule.length - 1)) * (svgW - 32) + 16;
@@ -907,135 +649,10 @@ function ChargingQuantumView() {
         </div>
       </div>
 
-      {/* ROW 3: ENGINEERING APPLICATION */}
-      <div className="grid g13" style={{ marginBottom: 14 }}>
-        <Card title="CHARGING BOUNDARY CONTROLS" sub="Operating constraints for quantum annealing schedule synthesis">
-          <div className="sl">
-            <div className="sl-h">
-              <span>Maximum Target C-Rate</span>
-              <b style={{ fontSize: 14 }}>{cRateMax.toFixed(1)} C</b>
-            </div>
-            <input
-              type="range"
-              min="1.0"
-              max="4.0"
-              step="0.1"
-              value={cRateMax}
-              aria-label="C-Rate Max"
-              onChange={e => setCRateMax(+e.target.value)}
-            />
-            <div className="hint">Upper bound on the first charging stage current injection.</div>
-          </div>
-
-          <div className="sl">
-            <div className="sl-h">
-              <span>Ambient / Inflow Temperature</span>
-              <b style={{ fontSize: 14 }}>{ambientT} °C</b>
-            </div>
-            <input
-              type="range"
-              min="-10"
-              max="45"
-              step="1"
-              value={ambientT}
-              aria-label="Ambient T"
-              onChange={e => setAmbientT(+e.target.value)}
-            />
-            <div className="hint">Coolant temperature alters graphite solid electrolyte interphase (SEI) kinetics.</div>
-          </div>
-
-          <div style={{ marginTop: 12, padding: '8px 10px', background: 'var(--panel2)', borderRadius: 6, fontSize: 12, fontFamily: 'var(--mono)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--mut)', marginBottom: 4 }}>
-              <span>Pack Health (SOH):</span><b style={{ color: 'var(--tx)' }}>{fmt(P.soh * 100)}%</b>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--mut)' }}>
-              <span>Internal Resistance:</span><b style={{ color: 'var(--am)' }}>{fmt((1 - P.soh) * 18.5 + 1.2)} mΩ</b>
-            </div>
-          </div>
-        </Card>
-
-        <div className="card">
-          <div className="q-concept-heading">
-            <span>Candidate Multi-Stage Charging Profiles</span>
-            <span className="q-pill-orange">PARETO SELECTION</span>
-          </div>
-          <div className="q-explanation-text">
-            Quantum annealing evaluates discrete current schedules against the QUBO Hamiltonian. The minimum energy candidate balances rapid intercalation against overpotential degradation.
-          </div>
-          <table className="q-table-upgraded">
-            <thead>
-              <tr><th>Protocol Candidate</th><th>Current Schedule</th><th>0-80% Time</th><th>Peak T</th><th>Plating Margin</th><th>QUBO Energy</th></tr>
-            </thead>
-            <tbody>
-              {qubo.candidateSchedules.map((cand, i) => (
-                <tr key={i} style={{ background: cand.selected ? 'rgba(53, 214, 255, 0.08)' : undefined }}>
-                  <td style={{ color: cand.selected ? 'var(--cy)' : 'var(--tx)', fontWeight: 600 }}>
-                    {cand.protocol} {cand.selected && <span className="pill ok" style={{ marginLeft: 6 }}>SELECTED</span>}
-                  </td>
-                  <td style={{ fontFamily: 'var(--mono)', fontSize: 13 }}>{cand.cRateArray.join('C → ')}C</td>
-                  <td style={{ fontFamily: 'var(--mono)', fontWeight: 700 }}>{cand.t80Minutes} min</td>
-                  <td style={{ fontFamily: 'var(--mono)', color: cand.peakTempC > 45 ? 'var(--am)' : 'var(--tx)' }}>{cand.peakTempC}°C</td>
-                  <td style={{ fontFamily: 'var(--mono)', color: cand.platingOverpotentialMv < 0 ? 'var(--rd)' : 'var(--gr)', fontWeight: 600 }}>
-                    {cand.platingOverpotentialMv > 0 ? '+' : ''}{cand.platingOverpotentialMv} mV
-                  </td>
-                  <td style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: cand.selected ? 'var(--cy)' : 'var(--mut)' }}>
-                    {cand.quboEnergy.toFixed(3)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="q-relevance-box" style={{ marginTop: 12 }}>
-            <b>Optimal Dispatch:</b> {selectedCand.protocol} delivers {selectedCand.t80Minutes} min charging while maintaining a safe {selectedCand.platingOverpotentialMv} mV anode margin, completely avoiding lithium dendrite formation.
-          </div>
-        </div>
+            <div className="q-disclaimer">
+        Classical simulated quantum annealing of 4-variable Ising spin glass model. No physical quantum annealer or QPU hardware executed.
       </div>
-
-      {/* ROW 4: QUANTUM INSIGHTS */}
-      <div className="card">
-        <div className="q-concept-heading">
-          <span>Classical CC-CV vs. Quantum Annealing Multi-Stage QUBO</span>
-          <span className="q-pill-orange">CHARGING INTELLIGENCE</span>
-        </div>
-        <table className="q-table-upgraded">
-          <thead>
-            <tr><th>Charging Aspect</th><th>Standard Classical CC-CV</th><th>Quantum Annealing QUBO Schedule</th><th>Engineering Benefit</th></tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><b>Optimization Strategy</b></td>
-              <td>Fixed voltage threshold cutoff</td>
-              <td style={{ color: 'var(--cy)', fontWeight: 700 }}>Combinatorial Ising optimization</td>
-              <td>Simultaneously respects temperature, time, and plating barriers.</td>
-            </tr>
-            <tr>
-              <td><b>Charge Duration (80%)</b></td>
-              <td>{classicalCCVMin} minutes</td>
-              <td style={{ color: 'var(--gr)', fontWeight: 700 }}>{selectedCand.t80Minutes} minutes</td>
-              <td>Reduces charging stop duration by {timeReductionPct}% without thermal violation.</td>
-            </tr>
-            <tr>
-              <td><b>Lithium Plating Hazard</b></td>
-              <td>Unmonitored at high C-rates</td>
-              <td style={{ color: 'var(--gr)', fontWeight: 700 }}>Explicit penalty constraint (+{selectedCand.platingOverpotentialMv} mV)</td>
-              <td>Guarantees anode potential stays strictly positive relative to Li/Li⁺.</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <div className="q-ai-insight" style={{ marginTop: 14 }}>
-          <div className="q-ai-insight-title">AI CHARGING OPTIMIZATION INSIGHT</div>
-          <div className="q-ai-insight-text">
-            Simulated quantum annealing converged on the <b>{selectedCand.protocol}</b> schedule at minimum energy E = <b>{selectedCand.quboEnergy.toFixed(3)}</b>. By dynamically tailoring step-down thresholds ({selectedCand.cRateArray.join('C → ')}C), peak pack temperature is limited to <b>{selectedCand.peakTempC}°C</b> and anode overpotential is held safely above zero at <b>+{selectedCand.platingOverpotentialMv} mV</b>.
-          </div>
-        </div>
-
-        <div className="q-disclaimer">
-          Classical simulated quantum annealing of 4-variable Ising spin glass model. No physical quantum annealer or QPU hardware executed.
-        </div>
-      </div>
-    </div>
-  );
+    </div>  );
 }
 
 // =========================================================================
@@ -1045,16 +662,9 @@ function ChargingQuantumView() {
 function DegradationQuantumView() {
   const s = useStore();
   const P = usePack();
-  const [cycles, setCycles] = useState(s.cycles || 150);
-  const [dod, setDod] = useState(80);
-  const [temp, setTemp] = useState(Math.round(P.avgT) || 30);
-
-  useEffect(() => {
-    setCycles(s.cycles || 150);
-    setTemp(Math.round(P.avgT) || 30);
-  }, [s.cycles, P.avgT]);
-
-  const sampleGainPct = Math.min(75, Math.round(35 + (cycles / 1000) * 15));
+  const cycles = s.cycles || 150;
+  const dod = 80;
+  const temp = Math.round(P.avgT) || 30;
 
   const qml = useMemo(
     () => computeDegradationQml(cycles, (s.loadC + s.chargeC) / 2, dod, temp),
@@ -1203,140 +813,10 @@ function DegradationQuantumView() {
         </div>
       </div>
 
-      {/* ROW 3: ENGINEERING APPLICATION */}
-      <div className="grid g13" style={{ marginBottom: 14 }}>
-        <Card title="LIFECYCLE STRESS CONTROLS" sub="Interactive degradation factors for quantum kernel feature evaluation">
-          <div className="sl">
-            <div className="sl-h">
-              <span>Cumulative Full Cycles</span>
-              <b style={{ fontSize: 14 }}>{cycles}</b>
-            </div>
-            <input
-              type="range"
-              min="50"
-              max="3000"
-              step="25"
-              value={cycles}
-              aria-label="Cycles"
-              onChange={e => setCycles(+e.target.value)}
-            />
-            <div className="hint">Mechanical fatigue and microcracking accumulation.</div>
-          </div>
-
-          <div className="sl">
-            <div className="sl-h">
-              <span>Depth of Discharge (DoD)</span>
-              <b style={{ fontSize: 14 }}>{dod}%</b>
-            </div>
-            <input
-              type="range"
-              min="30"
-              max="100"
-              step="5"
-              value={dod}
-              aria-label="DoD"
-              onChange={e => setDod(+e.target.value)}
-            />
-            <div className="hint">High DoD cycles exacerbate phase change lattice stress in the cathode.</div>
-          </div>
-
-          <div className="sl">
-            <div className="sl-h">
-              <span>Operating Pack Temperature</span>
-              <b style={{ fontSize: 14 }}>{temp} °C</b>
-            </div>
-            <input
-              type="range"
-              min="10"
-              max="55"
-              step="1"
-              value={temp}
-              aria-label="Operating temp"
-              onChange={e => setTemp(+e.target.value)}
-            />
-            <div className="hint">Elevated temperature accelerates parasitic SEI chemical oxidation.</div>
-          </div>
-
-          <button className="btn reset" onClick={() => { setCycles(150); setDod(80); setTemp(30); }}>
-            RESET TO NOMINAL FLEET BASELINE
-          </button>
-        </Card>
-
-        <div className="card">
-          <div className="q-concept-heading">
-            <span>Multivariable Operating Points</span>
-            <span className="q-pill-orange">FEATURE VECTORS</span>
-          </div>
-          <div className="q-explanation-text">
-            Quantum feature map projects 4D operational vectors into the high-dimensional kernel space to predict non-linear degradation interactions.
-          </div>
-          <table className="q-table-upgraded">
-            <thead>
-              <tr><th>Operating Regime</th><th>DoD</th><th>C-Rate</th><th>Temperature</th><th>Projected Cycles</th></tr>
-            </thead>
-            <tbody>
-              {qml.featureVectors.map((f, i) => (
-                <tr key={i}>
-                  <td style={{ color: 'var(--tx)', fontWeight: 600 }}>{f.name}</td>
-                  <td style={{ fontFamily: 'var(--mono)' }}>{f.dod}%</td>
-                  <td style={{ fontFamily: 'var(--mono)' }}>{f.cRate}C</td>
-                  <td style={{ fontFamily: 'var(--mono)' }}>{f.temp}°C</td>
-                  <td style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--cy)' }}>{f.cycles} cycles</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="q-relevance-box" style={{ marginTop: 12 }}>
-            <b>Degradation Trajectory:</b> Current pack operating state exhibits a kernel fidelity of {qml.kernelFidelity.toFixed(3)} with baseline, forecasting the critical knee-point at cycle {qml.qmlKneePointCycles}.
-          </div>
-        </div>
+            <div className="q-disclaimer">
+        Classical simulation of 4-qubit ZZ-feature map quantum kernel. No real quantum processor or NISQ hardware executed.
       </div>
-
-      {/* ROW 4: QUANTUM INSIGHTS */}
-      <div className="card">
-        <div className="q-concept-heading">
-          <span>Classical Empirical Arrhenius vs. Quantum Hilbert Kernel Model</span>
-          <span className="q-pill-orange">PROGNOSTIC ACCURACY</span>
-        </div>
-        <table className="q-table-upgraded">
-          <thead>
-            <tr><th>Prognostic Factor</th><th>Classical Empirical Arrhenius Model</th><th>Quantum Kernel Hilbert Feature Map</th><th>Fleet Management Benefit</th></tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><b>Knee-Point Onset</b></td>
-              <td>Misses non-linear acceleration ({qml.classicalArrheniusCycles} cycles)</td>
-              <td style={{ color: 'var(--gr)', fontWeight: 700 }}>Accurately captures knee ({qml.qmlKneePointCycles} cycles)</td>
-              <td>Prevents sudden roadside pack failure by anticipating electrolyte dry-out.</td>
-            </tr>
-            <tr>
-              <td><b>Cross-Factor Coupling</b></td>
-              <td>Assumes separable temperature &amp; DoD factors</td>
-              <td style={{ color: 'var(--cy)', fontWeight: 700 }}>Non-separable ZZ entangling terms</td>
-              <td>Accurately accounts for fast charging under elevated heatwaves.</td>
-            </tr>
-            <tr>
-              <td><b>Sample Efficiency</b></td>
-              <td>Requires thousands of laboratory cycle-to-failure runs</td>
-              <td style={{ color: 'var(--gr)', fontWeight: 700 }}>High expressivity with sparse fleet telemetry</td>
-              <td>Reduces experimental battery qualification time by up to {sampleGainPct}%.</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <div className="q-ai-insight" style={{ marginTop: 14 }}>
-          <div className="q-ai-insight-title">AI DEGRADATION PROGNOSTICS INSIGHT</div>
-          <div className="q-ai-insight-text">
-            Quantum kernel mapping projects current operating stresses (<b>{cycles} cycles</b>, <b>{dod}% DoD</b>, <b>{temp}°C</b>) into Hilbert feature space with fidelity <b>{qml.kernelFidelity.toFixed(3)}</b>. The quantum model pinpoints the non-linear degradation knee at <b>{qml.qmlKneePointCycles} cycles</b> (providing a <b>{leadCycles > 0 ? `+${leadCycles}` : leadCycles} cycle</b> early warning buffer over conventional linear extrapolations).
-          </div>
-        </div>
-
-        <div className="q-disclaimer">
-          Classical simulation of 4-qubit ZZ-feature map quantum kernel. No real quantum processor or NISQ hardware executed.
-        </div>
-      </div>
-    </div>
-  );
+    </div>  );
 }
 
 // =========================================================================
@@ -1346,16 +826,11 @@ function DegradationQuantumView() {
 function HotspotQuantumView() {
   const s = useStore();
   const P = usePack();
-  const [defect, setDefect] = useState(s.defect || 25);
-  const [detuning, setDetuning] = useState(250);
-  const [noise, setNoise] = useState(0.6);
-
-  useEffect(() => {
-    setDefect(s.defect || 25);
-  }, [s.defect]);
+  const defect = s.defect || 25;
+  const detuning = 250;
+  const noise = 0.6;
 
   const liveD_GHz = Number((2.87000 - 0.0000742 * (P.maxT - 25)).toFixed(5));
-  const liveB_leak_uT = Number(((defect / 100) * 1.84 * ((s.loadC || 1.5) / 1.5) * 10).toFixed(1));
 
   const sensing = useMemo(
     () => computeQuantumSensingRamsey(defect, s.defectCell, detuning, noise),
@@ -1525,154 +1000,10 @@ function HotspotQuantumView() {
         </div>
       </div>
 
-      {/* ROW 3: ENGINEERING APPLICATION */}
-      <div className="grid g13" style={{ marginBottom: 14 }}>
-        <Card title="METROLOGY &amp; SENSING CONTROLS" sub="Sensor excitation parameters for quantum magnetic anomaly tracking">
-          <div className="sl">
-            <div className="sl-h">
-              <span>Internal Short Defect Severity</span>
-              <b style={{ fontSize: 14 }}>{defect}%</b>
-            </div>
-            <input
-              type="range"
-              min="5"
-              max="90"
-              step="1"
-              value={defect}
-              aria-label="Defect severity"
-              onChange={e => setDefect(+e.target.value)}
-            />
-            <div className="hint">Simulates increasing dendrite bridging and leakage current (10 mA to 1.8 A).</div>
-          </div>
-
-          <div className="sl">
-            <div className="sl-h">
-              <span>Microwave Detuning Frequency</span>
-              <b style={{ fontSize: 14 }}>{detuning} kHz</b>
-            </div>
-            <input
-              type="range"
-              min="50"
-              max="500"
-              step="10"
-              value={detuning}
-              aria-label="Detuning"
-              onChange={e => setDetuning(+e.target.value)}
-            />
-            <div className="hint">Sets oscillation frequency of Ramsey fringes for phase tracking.</div>
-          </div>
-
-          <div className="sl">
-            <div className="sl-h">
-              <span>Magnetic Noise Environment</span>
-              <b style={{ fontSize: 14 }}>{noise.toFixed(2)}</b>
-            </div>
-            <input
-              type="range"
-              min="0.1"
-              max="1.5"
-              step="0.05"
-              value={noise}
-              aria-label="Noise level"
-              onChange={e => setNoise(+e.target.value)}
-            />
-            <div className="hint">Inverter switching harmonics and busbar EMI noise level.</div>
-          </div>
-
-          <button className="btn reset" onClick={() => { setDefect(25); setDetuning(250); setNoise(0.6); }}>
-            RESET TO SENSING DEFAULTS
-          </button>
-        </Card>
-
-        <div className="card">
-          <div className="q-concept-heading">
-            <span>24-Cell Pack Quantum Sensing Heatmap</span>
-            <span className="q-pill-orange">SPATIAL LOCALIZATION</span>
-          </div>
-          <div className="q-explanation-text">
-            Diamond NV sensor array reconstructed spatial magnetic field anomaly across the 24 cells. Defective cell #{sensing.anomalyDetectedCell} is isolated with high precision.
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8, marginTop: 12 }}>
-            {sensing.qfiHeatmap.flatMap((row, r) =>
-              row.map((val, c) => {
-                const cellNum = r * 6 + c;
-                const isTarget = cellNum === sensing.anomalyDetectedCell;
-                return (
-                  <div
-                    key={`${r}-${c}`}
-                    style={{
-                      padding: '10px 4px',
-                      borderRadius: 6,
-                      textAlign: 'center',
-                      fontFamily: 'var(--mono)',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      background: isTarget ? 'rgba(255, 84, 104, 0.25)' : 'var(--panel2)',
-                      border: isTarget ? '2px solid #ff5468' : '1px solid var(--line)',
-                      color: isTarget ? '#ff5468' : val > 0.4 ? 'var(--am)' : 'var(--tx)',
-                      boxShadow: isTarget ? '0 0 12px rgba(255, 84, 104, 0.4)' : undefined
-                    }}
-                  >
-                    <div>C{cellNum}</div>
-                    <div style={{ fontSize: 10, fontWeight: 400, color: 'var(--mut)', marginTop: 2 }}>
-                      {val.toFixed(2)}
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-          <div className="q-relevance-box" style={{ marginTop: 12 }}>
-            <b>Diagnostic Flag:</b> Cell #{sensing.anomalyDetectedCell} shows a localized magnetic field excursion of +{liveB_leak_uT} µT, confirming active internal dendrite current leakage prior to thermal runaway.
-          </div>
-        </div>
+            <div className="q-disclaimer">
+        Classical reduced-order simulation of diamond NV center spin-1 Ramsey interferometry and Heisenberg-limited metrology. No physical quantum sensor hardware executed.
       </div>
-
-      {/* ROW 4: QUANTUM INSIGHTS */}
-      <div className="card">
-        <div className="q-concept-heading">
-          <span>Classical Thermocouple Array vs. Quantum Diamond NV Metrology</span>
-          <span className="q-pill-orange">SENSING PARADIGMS</span>
-        </div>
-        <table className="q-table-upgraded">
-          <thead>
-            <tr><th>Metric</th><th>Classical Thermocouple Sensor</th><th>Quantum NV Magnetometry</th><th>Safety Impact</th></tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><b>Detection Modality</b></td>
-              <td>Delayed surface temperature rise</td>
-              <td style={{ color: 'var(--gr)', fontWeight: 700 }}>Direct internal current leakage B-field</td>
-              <td>Detects failure mechanism 12 to 48 hours before heat generation.</td>
-            </tr>
-            <tr>
-              <td><b>Spatial Resolution</b></td>
-              <td>Module level (~100 mm)</td>
-              <td style={{ color: 'var(--cy)', fontWeight: 700 }}>Single-cell pinpoint (&lt; 5 mm)</td>
-              <td>Isolates exact fault location to prevent multi-cell propagation.</td>
-            </tr>
-            <tr>
-              <td><b>Sensitivity Floor</b></td>
-              <td>~0.1 °C thermal noise floor</td>
-              <td style={{ color: 'var(--gr)', fontWeight: 700 }}>{sensing.heisenbergSensitivityNKT.toFixed(2)} nT/√Hz (Heisenberg limit)</td>
-              <td>Eliminates false alarms from ambient driving heatwaves.</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <div className="q-ai-insight" style={{ marginTop: 14 }}>
-          <div className="q-ai-insight-title">AI QUANTUM METROLOGY INSIGHT</div>
-          <div className="q-ai-insight-text">
-            Diamond NV Ramsey interferometry localizes an internal leakage defect on <b>Cell #{sensing.anomalyDetectedCell}</b> with <b>{confidence}% confidence</b>. Quantum sensitivity ({sensing.heisenbergSensitivityNKT.toFixed(2)} nT/√Hz) provides a <b>{sensitivityGain}× improvement</b> over the classical shot-noise limit, allowing BMS intervention before thermal dissipation triggers battery module degradation.
-          </div>
-        </div>
-
-        <div className="q-disclaimer">
-          Classical reduced-order simulation of diamond NV center spin-1 Ramsey interferometry and Heisenberg-limited metrology. No physical quantum sensor hardware executed.
-        </div>
-      </div>
-    </div>
-  );
+    </div>  );
 }
 
 // =========================================================================
@@ -1682,24 +1013,15 @@ function HotspotQuantumView() {
 function CoolingQuantumView({ coolingWeights }: { coolingWeights?: Weights }) {
   const s = useStore();
   const P = usePack();
-  const [flow, setFlow] = useState(s.flow || 40);
-  const [mode, setMode] = useState<string>(s.mode || 'liquid');
-
-  useEffect(() => {
-    setFlow(s.flow || 40);
-    setMode(s.mode || 'liquid');
-  }, [s.flow, s.mode]);
+  const flow = s.flow || 40;
+  const mode = s.mode || 'liquid';
 
   const wTh = coolingWeights?.thermal || 60;
   const wPmp = coolingWeights?.energy || 50;
 
   const qaoa = useMemo(() => computeQaoaLandscape(flow, mode, wTh, wPmp), [flow, mode, wTh, wPmp]);
 
-  const liveDeltaP = Number((0.18 + Math.pow(flow / 100, 2) * 0.62).toFixed(2));
-  const liveUniformity = Number(Math.max(82, 100 - (P.maxT - P.minT) * 1.6).toFixed(1));
-  const livePumpW = Math.round((45 + 2.6 * flow) * (1 - qaoa.quaoaAdvantagePct / 100));
-  const liveRangeKm = Number((qaoa.quaoaAdvantagePct * 0.24).toFixed(1));
-
+  
   return (
     <div className="q-dash-container">
       {/* SECTION HEADER */}
@@ -1855,129 +1177,10 @@ function CoolingQuantumView({ coolingWeights }: { coolingWeights?: Weights }) {
         </div>
       </div>
 
-      {/* ROW 3: ENGINEERING APPLICATION */}
-      <div className="grid g13" style={{ marginBottom: 14 }}>
-        <Card title="FLUIDIC OPERATING CONTROLS" sub="Coolant loop parameters and optimization weights">
-          <div className="sl">
-            <div className="sl-h">
-              <span>Main Pump Flow Rate</span>
-              <b style={{ fontSize: 14 }}>{flow} L/min</b>
-            </div>
-            <input
-              type="range"
-              min="10"
-              max="100"
-              step="2"
-              value={flow}
-              aria-label="Flow rate"
-              onChange={e => setFlow(+e.target.value)}
-            />
-            <div className="hint">Volumetric coolant displacement across battery module cold plates.</div>
-          </div>
-
-          <div style={{ marginBottom: 12 }}>
-            <div className="q-tag-sub" style={{ marginBottom: 6 }}>ACTIVE COOLING LOOP MODE</div>
-            <div className="seg">
-              {['liquid', 'refrig', 'air'].map(m => (
-                <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>
-                  {m === 'liquid' ? 'Liquid Glycol' : m === 'refrig' ? 'Direct DX Chiller' : 'Forced Air'}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div style={{ marginTop: 12, padding: '8px 10px', background: 'var(--panel2)', borderRadius: 6, fontSize: 12, fontFamily: 'var(--mono)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--mut)', marginBottom: 4 }}>
-              <span>Thermal Uniformity Weight (w_th):</span><b style={{ color: 'var(--cy)' }}>{wTh}</b>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--mut)' }}>
-              <span>Pump Energy Weight (w_pmp):</span><b style={{ color: 'var(--am)' }}>{wPmp}</b>
-            </div>
-          </div>
-        </Card>
-
-        <div className="card">
-          <div className="q-concept-heading">
-            <span>QAOA Optimal Valve Actuation Dispatch</span>
-            <span className="q-pill-orange">MANIFOLD STATE</span>
-          </div>
-          <div className="q-explanation-text">
-            Optimal discrete valve aperture and bypass state derived from quantum expectation minimization. Counter-flow balancing prevents cell-to-cell thermal stratification.
-          </div>
-          <div style={{ padding: '14px 16px', background: 'var(--panel2)', borderRadius: 6, border: '1px solid var(--line2)', marginBottom: 12 }}>
-            <div className="q-tag-sub" style={{ marginBottom: 4 }}>DISPATCHED VALVE CONFIGURATION</div>
-            <div style={{ fontSize: 17, fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--cy)' }}>
-              {qaoa.optimalValveDispatch}
-            </div>
-            <div style={{ fontSize: 13, color: 'var(--mut)', marginTop: 4 }}>
-              Bi-directional multi-branch cooling plate modulation active.
-            </div>
-          </div>
-          <div className="grid g3">
-            <div className="metric ok">
-              <div className="l">Delta P Pressure</div>
-              <div className="v" style={{ fontSize: 18 }}>{liveDeltaP} <small>bar</small></div>
-            </div>
-            <div className="metric info">
-              <div className="l">Uniformity Index</div>
-              <div className="v" style={{ fontSize: 18 }}>{liveUniformity}%</div>
-            </div>
-            <div className="metric ok">
-              <div className="l">Pump Power</div>
-              <div className="v" style={{ fontSize: 18 }}>{livePumpW} <small>W</small></div>
-            </div>
-          </div>
-          <div className="q-relevance-box" style={{ marginTop: 12 }}>
-            <b>System Performance:</b> QAOA configuration levels peak pack temperature to within {fmt(P.maxT - P.minT)}°C across all rows while reducing pump power by {qaoa.quaoaAdvantagePct}%.
-          </div>
-        </div>
+            <div className="q-disclaimer">
+        Classical simulation of p=3 QAOA variational circuit with analytical parameter-shift gradient rule. No physical quantum annealer or QPU hardware executed.
       </div>
-
-      {/* ROW 4: QUANTUM INSIGHTS */}
-      <div className="card">
-        <div className="q-concept-heading">
-          <span>Classical Greedy PID vs. QAOA Quantum Optimization</span>
-          <span className="q-pill-orange">EFFICIENCY AUDIT</span>
-        </div>
-        <table className="q-table-upgraded">
-          <thead>
-            <tr><th>Control Characteristic</th><th>Classical Rule-Based PID Control</th><th>QAOA Combinatorial Optimization</th><th>Vehicle Efficiency Impact</th></tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><b>Multivariable Coupling</b></td>
-              <td>Isolated single-loop controllers</td>
-              <td style={{ color: 'var(--cy)', fontWeight: 700 }}>Joint Ising Hamiltonian optimization</td>
-              <td>Eliminates valve oscillation and hydraulic pressure surges.</td>
-            </tr>
-            <tr>
-              <td><b>Parasitic Energy Draw</b></td>
-              <td>Constant excess pump head</td>
-              <td style={{ color: 'var(--gr)', fontWeight: 700 }}>-{qaoa.quaoaAdvantagePct}% auxiliary power</td>
-              <td>Extends EV driving range by ~{liveRangeKm} km in extreme ambient conditions.</td>
-            </tr>
-            <tr>
-              <td><b>Thermal Gradient</b></td>
-              <td>~{fmt(Math.max(3.2, (P.maxT - P.minT) * 1.8))} °C pack variation</td>
-              <td style={{ color: 'var(--gr)', fontWeight: 700 }}>&lt; 2.0 °C pack variation</td>
-              <td>Prevents asymmetric cell aging across serial battery rows.</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <div className="q-ai-insight" style={{ marginTop: 14 }}>
-          <div className="q-ai-insight-title">AI HYDRAULIC OPTIMIZATION INSIGHT</div>
-          <div className="q-ai-insight-text">
-            QAOA parameterized variational algorithm (depth <b>p = {qaoa.circuitLayers}</b>) converged to optimal angles <b>γ = {qaoa.optimalGammaRad} rad</b>, <b>β = {qaoa.optimalBetaRad} rad</b>, minimizing the cost Hamiltonian to <b>{qaoa.groundStateEnergy}</b>. Dispatched configuration (<b>{qaoa.optimalValveDispatch}</b>) yields a <b>+{qaoa.quaoaAdvantagePct}% pump energy reduction</b> while leveling pack thermal gradients.
-          </div>
-        </div>
-
-        <div className="q-disclaimer">
-          Classical simulation of p=3 QAOA variational circuit with analytical parameter-shift gradient rule. No physical quantum annealer or QPU hardware executed.
-        </div>
-      </div>
-    </div>
-  );
+    </div>  );
 }
 
 // =========================================================================
@@ -1987,13 +1190,8 @@ function CoolingQuantumView({ coolingWeights }: { coolingWeights?: Weights }) {
 function PropagationQuantumView() {
   const s = useStore();
   const P = usePack();
-  const [barrier, setBarrier] = useState(s.barrier || 0);
-  const [timeStep, setTimeStep] = useState(60);
-
-  useEffect(() => {
-    setBarrier(s.barrier || 0);
-  }, [s.barrier]);
-
+  const barrier = s.barrier || 0;
+  const timeStep = 60;
   const delaySec = Math.round(45 + barrier * 14.0 * (100 / Math.max(30, s.soc)));
 
   const qwalk = useMemo(
@@ -2151,140 +1349,10 @@ function PropagationQuantumView() {
         </div>
       </div>
 
-      {/* ROW 3: ENGINEERING APPLICATION */}
-      <div className="grid g13" style={{ marginBottom: 14 }}>
-        <Card title="BARRIER &amp; PROPAGATION CONTROLS" sub="Physical containment parameters for thermal runaway mitigation">
-          <div className="sl">
-            <div className="sl-h">
-              <span>Aerogel / Mica Barrier Thickness</span>
-              <b style={{ fontSize: 14 }}>{barrier}%</b>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              step="5"
-              value={barrier}
-              aria-label="Barrier thickness"
-              onChange={e => setBarrier(+e.target.value)}
-            />
-            <div className="hint">Insulating inter-cell barrier imposing potential wall in CTQW Hamiltonian.</div>
-          </div>
-
-          <div className="sl">
-            <div className="sl-h">
-              <span>Simulation Horizon Time</span>
-              <b style={{ fontSize: 14 }}>{timeStep} s</b>
-            </div>
-            <input
-              type="range"
-              min="10"
-              max="180"
-              step="5"
-              value={timeStep}
-              aria-label="Horizon time"
-              onChange={e => setTimeStep(+e.target.value)}
-            />
-            <div className="hint">Observation window for wavefront propagation dynamics.</div>
-          </div>
-
-          <div style={{ marginTop: 12, padding: '8px 10px', background: 'var(--panel2)', borderRadius: 6, fontSize: 12, fontFamily: 'var(--mono)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--mut)', marginBottom: 4 }}>
-              <span>Trigger Cell ID:</span><b style={{ color: 'var(--rd)' }}>Cell #{s.defectCell}</b>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--mut)' }}>
-              <span>Battery SOC:</span><b style={{ color: 'var(--tx)' }}>{s.soc}%</b>
-            </div>
-          </div>
-        </Card>
-
-        <div className="card">
-          <div className="q-concept-heading">
-            <span>24-Cell Pack Quantum Walk Probability Lattice</span>
-            <span className="q-pill-orange">P_k(t) = |ψ_k(t)|²</span>
-          </div>
-          <div className="q-explanation-text">
-            Probability amplitude distribution of thermal runaway excitation across the 24 cells. High barrier values reflect the wavefront, localizing heat to the source cell.
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8, marginTop: 12 }}>
-            {qwalk.spatialProbabilities.map((prob, idx) => {
-              const isSource = idx === s.defectCell;
-              return (
-                <div
-                  key={idx}
-                  style={{
-                    padding: '10px 4px',
-                    borderRadius: 6,
-                    textAlign: 'center',
-                    fontFamily: 'var(--mono)',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    background: isSource ? 'rgba(255, 84, 104, 0.25)' : prob > 0.08 ? 'rgba(255, 180, 58, 0.18)' : 'var(--panel2)',
-                    border: isSource ? '2px solid #ff5468' : prob > 0.08 ? '1px solid var(--am)' : '1px solid var(--line)',
-                    color: isSource ? '#ff5468' : prob > 0.08 ? 'var(--am)' : 'var(--tx)'
-                  }}
-                >
-                  <div>C{idx}</div>
-                  <div style={{ fontSize: 10, fontWeight: 400, color: 'var(--mut)', marginTop: 2 }}>
-                    {(prob * 100).toFixed(1)}%
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <div className="q-relevance-box" style={{ marginTop: 12 }}>
-            <b>Containment Verdict:</b> {qwalk.quantumInterferenceContainment ? 'Thermal wave successfully contained within origin cell cluster. Inter-cell propagation rate arrested.' : 'Propagation barrier insufficient. High risk of sympathetic cascade to adjacent cell rows.'}
-          </div>
-        </div>
+            <div className="q-disclaimer">
+        Classical reduced-order simulation of continuous-time quantum walk on a 24-node planar graph. No physical quantum computer or quantum walk hardware executed.
       </div>
-
-      {/* ROW 4: QUANTUM INSIGHTS */}
-      <div className="card">
-        <div className="q-concept-heading">
-          <span>Classical Fourier Diffusion vs. Quantum Walk Wavefront Model</span>
-          <span className="q-pill-orange">CASCADE KINETICS</span>
-        </div>
-        <table className="q-table-upgraded">
-          <thead>
-            <tr><th>Propagation Feature</th><th>Classical Fourier Conduction</th><th>Continuous-Time Quantum Walk (CTQW)</th><th>Safety Impact</th></tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><b>Wavefront Speed</b></td>
-              <td>Diffusive: x ~ √(D t) (underpredicts initial spike)</td>
-              <td style={{ color: 'var(--cy)', fontWeight: 700 }}>Ballistic: x ~ v t (exact rupture wavefront)</td>
-              <td>Accurately captures explosive gas jet impingement on neighbor cells.</td>
-            </tr>
-            <tr>
-              <td><b>Barrier Modeling</b></td>
-              <td>Static thermal resistance R_th</td>
-              <td style={{ color: 'var(--gr)', fontWeight: 700 }}>Destructive interference potential barrier</td>
-              <td>Models phase cancellation of thermal phonons in layered aerogel.</td>
-            </tr>
-            <tr>
-              <td><b>Propagation Forecast</b></td>
-              <td>Predicts spread to {qwalk.classicalConductionSpreadCells} cells</td>
-              <td style={{ color: qwalk.quantumInterferenceContainment ? 'var(--gr)' : 'var(--rd)', fontWeight: 700 }}>
-                {qwalk.quantumInterferenceContainment ? 'Contained within 1 cell' : 'Spreads through barrier'}
-              </td>
-              <td>Informs UN ECE R100 5-minute passenger evacuation compliance.</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <div className="q-ai-insight" style={{ marginTop: 14 }}>
-          <div className="q-ai-insight-title">AI CASCADE CONTAINMENT INSIGHT</div>
-          <div className="q-ai-insight-text">
-            Continuous-time quantum walk simulation reveals that with an aerogel barrier rating of <b>{barrier}%</b>, the inter-cell transmission coefficient is quenched to <b>{(qwalk.barrierQuenchingRatio * 100).toFixed(1)}%</b>. Cascade status is <b>{qwalk.quantumInterferenceContainment ? 'CONTAINED' : 'BREACHED'}</b> at t = <b>{timeStep} s</b>, preventing thermal cascade into neighboring battery cell rows.
-          </div>
-        </div>
-
-        <div className="q-disclaimer">
-          Classical reduced-order simulation of continuous-time quantum walk on a 24-node planar graph. No physical quantum computer or quantum walk hardware executed.
-        </div>
-      </div>
-    </div>
-  );
+    </div>  );
 }
 
 function DistributionQuantumView() {
@@ -2598,218 +1666,10 @@ function DistributionQuantumView() {
         </Card>
       </div>
 
-      {/* ===================== ROW 3 — THERMAL APPLICATION ===================== */}
-      <div className="grid g3" style={{ marginBottom: 14 }}>
-        {/* Card 1: Longitudinal Heat Distribution */}
-        <Card title="LONGITUDINAL HEAT CHANNELS" sub="Diagonal probability terms ρᵢᵢ mapped along cooling flow">
-          <div className="q-explanation-text" style={{ fontSize: 13.5, marginBottom: 10 }}>
-            Physical channel mapping of diagonal density matrix terms tracing coolant warming from intake to exhaust:
-          </div>
-
-          <div className="q-channel-row">
-            <div>
-              <span style={{ color: 'var(--mut)', marginRight: 6 }}>Row 1:</span>
-              <strong style={{ color: '#fff' }}>Lane 1 (Inlet)</strong>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <span style={{ color: 'var(--cy)', fontWeight: 700, marginRight: 8 }}>
-                {(qEntropy.densityMatrix4x4[0][0] * 100).toFixed(1)}%
-              </span>
-              <span style={{ color: 'var(--mut)', fontSize: 12 }}>
-                ({rowAverages[0].toFixed(1)} °C)
-              </span>
-            </div>
-          </div>
-          <div className="q-mode-bar-track" style={{ marginBottom: 8, height: 6 }}>
-            <div className="q-mode-bar-fill" style={{ width: `${qEntropy.densityMatrix4x4[0][0] * 400}%`, background: '#35d6ff' }} />
-          </div>
-
-          <div className="q-channel-row">
-            <div>
-              <span style={{ color: 'var(--mut)', marginRight: 6 }}>Row 2:</span>
-              <strong style={{ color: '#fff' }}>Lane 2 (Core A)</strong>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <span style={{ color: 'var(--cy)', fontWeight: 700, marginRight: 8 }}>
-                {(qEntropy.densityMatrix4x4[1][1] * 100).toFixed(1)}%
-              </span>
-              <span style={{ color: 'var(--mut)', fontSize: 12 }}>
-                ({rowAverages[1].toFixed(1)} °C)
-              </span>
-            </div>
-          </div>
-          <div className="q-mode-bar-track" style={{ marginBottom: 8, height: 6 }}>
-            <div className="q-mode-bar-fill" style={{ width: `${qEntropy.densityMatrix4x4[1][1] * 400}%`, background: '#35d6ff' }} />
-          </div>
-
-          <div className="q-channel-row">
-            <div>
-              <span style={{ color: 'var(--mut)', marginRight: 6 }}>Row 3:</span>
-              <strong style={{ color: '#fff' }}>Lane 3 (Core B)</strong>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <span style={{ color: 'var(--cy)', fontWeight: 700, marginRight: 8 }}>
-                {(qEntropy.densityMatrix4x4[2][2] * 100).toFixed(1)}%
-              </span>
-              <span style={{ color: 'var(--mut)', fontSize: 12 }}>
-                ({rowAverages[2].toFixed(1)} °C)
-              </span>
-            </div>
-          </div>
-          <div className="q-mode-bar-track" style={{ marginBottom: 8, height: 6 }}>
-            <div className="q-mode-bar-fill" style={{ width: `${qEntropy.densityMatrix4x4[2][2] * 400}%`, background: '#35d6ff' }} />
-          </div>
-
-          <div className="q-channel-row">
-            <div>
-              <span style={{ color: 'var(--mut)', marginRight: 6 }}>Row 4:</span>
-              <strong style={{ color: '#fff' }}>Lane 4 (Outlet)</strong>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <span style={{ color: 'var(--cy)', fontWeight: 700, marginRight: 8 }}>
-                {(qEntropy.densityMatrix4x4[3][3] * 100).toFixed(1)}%
-              </span>
-              <span style={{ color: 'var(--mut)', fontSize: 12 }}>
-                ({rowAverages[3].toFixed(1)} °C)
-              </span>
-            </div>
-          </div>
-          <div className="q-mode-bar-track" style={{ height: 6 }}>
-            <div className="q-mode-bar-fill" style={{ width: `${qEntropy.densityMatrix4x4[3][3] * 400}%`, background: '#35d6ff' }} />
-          </div>
-
-          <div className="q-relevance-box" style={{ marginTop: 10 }}>
-            <b>Thermal Drift:</b> Fluid enthalpy uptake increases coolant temperature from Lane 1 to Lane 4 by {(rowAverages[3] - rowAverages[0]).toFixed(1)} K.
-          </div>
-        </Card>
-
-        {/* Card 2: Quantum Mixed-State Interpretation */}
-        <Card title="7. QUANTUM MIXED STATES" sub="Pure versus mixed state thermal field characterization">
-          <div className="q-formula-display" style={{ padding: '6px 10px', fontSize: 15 }}>
-            <span className="q-formula-math" style={{ fontSize: 16 }}>
-              Pure: ρ = |ψ⟩⟨ψ| &nbsp;⟷&nbsp; Mixed: ρ = ∑ pᵢ |ψᵢ⟩⟨ψᵢ|
-            </span>
-          </div>
-
-          <div className="q-explanation-text" style={{ fontSize: 13.5 }}>
-            <strong>Pure State (γ = 1.0, S = 0):</strong> Represents an ideal isothermal battery module where every cell operates at identical temperatures.<br /><br />
-            <strong>Mixed State (γ &lt; 1.0, S &gt; 0):</strong> Emerges when uneven cooling, localized internal resistance variations, or defect heating create spatial thermal entropy.
-          </div>
-
-          <div style={{ background: 'var(--panel2)', padding: '10px 12px', borderRadius: 6, border: '1px solid var(--line)', marginTop: 8 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 13, fontFamily: 'var(--mono)' }}>
-              <span>State Purity Index:</span>
-              <strong style={{ color: 'var(--cy)' }}>{(qEntropy.statePurity * 100).toFixed(1)}%</strong>
-            </div>
-            <div className="q-mode-bar-track">
-              <div className="q-mode-bar-fill" style={{ width: `${qEntropy.statePurity * 100}%`, background: 'var(--cy)' }} />
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 10, marginBottom: 4, fontSize: 13, fontFamily: 'var(--mono)' }}>
-              <span>Normalized Disorder Ratio:</span>
-              <strong style={{ color: 'var(--am)' }}>{(qEntropy.uniformityEntropyRatio * 100).toFixed(1)}%</strong>
-            </div>
-            <div className="q-mode-bar-track">
-              <div className="q-mode-bar-fill" style={{ width: `${qEntropy.uniformityEntropyRatio * 100}%`, background: 'var(--am)' }} />
-            </div>
-          </div>
-
-          <div className="q-relevance-box" style={{ marginTop: 10 }}>
-            <b>Interpretation:</b> Current state exhibits {qEntropy.statePurity > 0.85 ? 'high quantum coherence with minimal transverse skew.' : 'significant mixed-state disorder requiring flow adjustment.'}
-          </div>
-        </Card>
-
-        {/* Card 3: Quantum Entropy vs Classical Variance */}
-        <Card title="ENTROPY VS CLASSICAL METRICS" sub="Multi-physics thermal disorder benchmarking">
-          <table className="q-table-upgraded">
-            <thead>
-              <tr>
-                <th>Metric</th>
-                <th>Formula</th>
-                <th>Value</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><strong>Classical ΔT</strong></td>
-                <td style={{ fontFamily: 'var(--mono)', fontSize: 12.5 }}>T_max − T_min</td>
-                <td style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--am)' }}>{fmt(P.dT)} K</td>
-              </tr>
-              <tr>
-                <td><strong>Classical σ²</strong></td>
-                <td style={{ fontFamily: 'var(--mono)', fontSize: 12.5 }}>1/N ∑(Tᵢ − T̄)²</td>
-                <td style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--tx)' }}>{classicalVar.toFixed(2)} K²</td>
-              </tr>
-              <tr>
-                <td><strong>von Neumann S</strong></td>
-                <td style={{ fontFamily: 'var(--mono)', fontSize: 12.5, color: 'var(--cy)' }}>−Tr(ρ ln ρ)</td>
-                <td style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--gr)' }}>{qEntropy.vonNeumannEntropy}</td>
-              </tr>
-              <tr>
-                <td><strong>Purity γ</strong></td>
-                <td style={{ fontFamily: 'var(--mono)', fontSize: 12.5, color: 'var(--cy)' }}>Tr(ρ²)</td>
-                <td style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--cy)' }}>{qEntropy.statePurity}</td>
-              </tr>
-            </tbody>
-          </table>
-
-          <div className="q-explanation-text" style={{ fontSize: 13, marginTop: 10, lineHeight: 1.45 }}>
-            While classical ΔT only detects scalar boundary extremes, von Neumann entropy S(ρ) quantifies the entire 4×4 density matrix, preserving channel cross-correlations.
-          </div>
-
-          <div className="q-relevance-box" style={{ marginTop: 8 }}>
-            <b>Advantage:</b> Invariant under unitary channel reordering and sensitive to subtle multi-lane thermal divergence.
-          </div>
-        </Card>
+            <div className="q-disclaimer" style={{ marginTop: 12, fontSize: 11.5, color: 'var(--dim)' }}>
+        Classical linear algebra simulation of quantum density operators, spectral eigenspaces, and von Neumann entropy. No quantum hardware execution.
       </div>
-
-      {/* ===================== ROW 4 — QUANTUM INSIGHTS ===================== */}
-      <div className="card" style={{ padding: '16px 20px', background: 'linear-gradient(180deg, rgba(53,214,255,0.05) 0%, rgba(13,20,31,0.95) 100%)', border: '1px solid rgba(53,214,255,0.25)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
-          <div className="q-concept-heading" style={{ margin: 0, fontSize: 19 }}>
-            AI DISTRIBUTION INSIGHT & ENGINEERING INTERPRETATION
-          </div>
-          <span className="q-pill-orange">QUANTUM-INSPIRED DIAGNOSTICS</span>
-        </div>
-
-        <div className="q-explanation-text" style={{ fontSize: 15, lineHeight: 1.6, marginBottom: 12 }}>
-          Spectral decomposition of the 4×4 thermal density matrix reveals a dominant coherent mode 
-          <strong style={{ color: 'var(--gr)', margin: '0 4px' }}>λ₁ = {qEntropy.eigenvalues[0]}</strong> 
-          accounting for <strong>{(qEntropy.eigenvalues[0] * 100).toFixed(1)}%</strong> of total module thermal energy. 
-          The von Neumann thermal entropy is <strong style={{ color: 'var(--cy)', margin: '0 4px' }}>S(ρ) = {qEntropy.vonNeumannEntropy}</strong> 
-          (Uniformity Entropy Ratio <strong>{(qEntropy.uniformityEntropyRatio * 100).toFixed(1)}%</strong>), while quantum state purity stands at 
-          <strong style={{ color: '#fff', margin: '0 4px' }}>γ = {qEntropy.statePurity} ({(qEntropy.statePurity * 100).toFixed(1)}%)</strong> with 
-          spatial off-diagonal coherence <strong style={{ color: 'var(--cy)', margin: '0 4px' }}>C_l1 = {qEntropy.spatialCoherenceIndex}</strong>.
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12, padding: '12px 14px', background: 'rgba(255,255,255,0.02)', borderRadius: 6, border: '1px solid var(--line2)' }}>
-          <div>
-            <div style={{ fontSize: 12, fontFamily: 'var(--mono)', color: 'var(--cy)', fontWeight: 700, textTransform: 'uppercase', marginBottom: 4 }}>
-              THERMAL MANAGEMENT RECOMMENDATION
-            </div>
-            <div style={{ fontSize: 13.5, color: 'var(--tx)', lineHeight: 1.5 }}>
-              {qEntropy.statePurity >= 0.85
-                ? 'High state purity confirms that the cooling architecture effectively maintains a unified fundamental thermal mode. Standard nominal coolant flow is sufficient.'
-                : 'Elevated mixed-state entropy indicates significant inter-lane thermal stratification. Increase coolant pump flow or trim inlet lane manifolds to suppress higher-order asymmetric modes (λ₂, λ₃).'}
-            </div>
-          </div>
-
-          <div>
-            <div style={{ fontSize: 12, fontFamily: 'var(--mono)', color: 'var(--am)', fontWeight: 700, textTransform: 'uppercase', marginBottom: 4 }}>
-              CLASSICAL VS QUANTUM MAPPING
-            </div>
-            <div style={{ fontSize: 13.5, color: 'var(--tx)', lineHeight: 1.5 }}>
-              The normalized density operator is mathematically isomorphic to a density matrix in quantum information theory, where density elements represent probability distributions of thermal states across 4 spatial cooling channels.
-            </div>
-          </div>
-        </div>
-
-        <div className="q-disclaimer" style={{ marginTop: 12, fontSize: 11.5, color: 'var(--dim)' }}>
-          Classical linear algebra simulation of quantum density operators, spectral eigenspaces, and von Neumann entropy. No quantum hardware execution.
-        </div>
-      </div>
-    </div>
-  );
+    </div>  );
 }
 
 // =========================================================================
@@ -2819,15 +1679,8 @@ function DistributionQuantumView() {
 function ExtremeQuantumView() {
   const s = useStore();
   const P = usePack();
-  const [ambientT, setAmbientT] = useState(s.ambient || -20);
-  const [overpotV, setOverpotV] = useState(0.18);
-
-  useEffect(() => {
-    setAmbientT(s.ambient || -20);
-  }, [s.ambient]);
-
-  const liveTunnelWidthA = Number((2.15 - overpotV * 1.15).toFixed(2));
-  const liveTc = Number((-15.0 - overpotV * 18.5).toFixed(1));
+  const ambientT = s.ambient || -20;
+  const overpotV = 0.18;
 
   const tunnel = useMemo(
     () => computeQuantumDesolvationTunneling(ambientT, overpotV),
@@ -2997,124 +1850,8 @@ function ExtremeQuantumView() {
         </div>
       </div>
 
-      {/* ROW 3: ENGINEERING APPLICATION */}
-      <div className="grid g13" style={{ marginBottom: 14 }}>
-        <Card title="CRYOGENIC OPERATING CONTROLS" sub="Sub-zero environmental stress and anode polarization parameters">
-          <div className="sl">
-            <div className="sl-h">
-              <span>Sub-Zero Ambient Temperature</span>
-              <b style={{ fontSize: 14 }}>{ambientT} °C</b>
-            </div>
-            <input
-              type="range"
-              min="-40"
-              max="10"
-              step="1"
-              value={ambientT}
-              aria-label="Ambient subzero T"
-              onChange={e => setAmbientT(+e.target.value)}
-            />
-            <div className="hint">Electrolyte viscosity rises exponentially below -10°C; desolvation freezes out.</div>
-          </div>
-
-          <div className="sl">
-            <div className="sl-h">
-              <span>Anode Intercalation Overpotential</span>
-              <b style={{ fontSize: 14 }}>{overpotV.toFixed(2)} V</b>
-            </div>
-            <input
-              type="range"
-              min="0.05"
-              max="0.40"
-              step="0.01"
-              value={overpotV}
-              aria-label="Overpotential"
-              onChange={e => setOverpotV(+e.target.value)}
-            />
-            <div className="hint">Driving electrochemical potential across the electrode-electrolyte interface.</div>
-          </div>
-
-          <div style={{ marginTop: 12, padding: '8px 10px', background: 'var(--panel2)', borderRadius: 6, fontSize: 12, fontFamily: 'var(--mono)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--mut)', marginBottom: 4 }}>
-              <span>Tunneling / Butler-Volmer Ratio:</span><b style={{ color: 'var(--cy)' }}>{tunnel.classicalButlerVolmerRatio.toFixed(2)}×</b>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--mut)' }}>
-              <span>Crossover Temperature T_c:</span><b style={{ color: 'var(--am)' }}>{liveTc} °C</b>
-            </div>
-          </div>
-        </Card>
-
-        <div className="card">
-          <div className="q-concept-heading">
-            <span>Sub-Zero Kinetic Breakdown &amp; Plating Hazard</span>
-            <span className="q-pill-orange">METALLIC PLATING</span>
-          </div>
-          <div className="q-explanation-text">
-            When desolvation is bottlenecked at sub-zero temperatures, incoming Li⁺ ions cannot tunnel into the graphite lattice fast enough. Surplus charge deposits on the electrode surface as metallic lithium dendrites.
-          </div>
-          <div className="grid g3" style={{ marginTop: 12 }}>
-            <div className={`metric ${tunnel.metallicPlatingHazardRisk > 60 ? 'bad' : 'warn'}`}>
-              <div className="l">Plating Hazard Risk</div>
-              <div className="v" style={{ fontSize: 20 }}>{tunnel.metallicPlatingHazardRisk}%</div>
-            </div>
-            <div className="metric info">
-              <div className="l">Tunnel Current</div>
-              <div className="v" style={{ fontSize: 20 }}>{tunnel.quantumTunnelingCurrentDensityAM2.toFixed(1)} <small>A/m²</small></div>
-            </div>
-            <div className="metric ok">
-              <div className="l">SEI Tunnel Width</div>
-              <div className="v" style={{ fontSize: 20 }}>{liveTunnelWidthA} <small>Å</small></div>
-            </div>
-          </div>
-          <div className="q-relevance-box" style={{ marginTop: 12 }}>
-            <b>BMS Mitigation Strategy:</b> {tunnel.metallicPlatingHazardRisk > 50 ? 'Immediate fast-charge lockout required. Activate internal PTC heater to warm cells above 0°C before charging.' : 'Low-rate regenerative braking acceptable; full fast charging still restricted until pack reaches +10°C.'}
-          </div>
-        </div>
+            <div className="q-disclaimer">
+        Classical reduced-order simulation of WKB quantum mechanical tunneling across a sech²(x) desolvation potential well. No physical quantum processor executed.
       </div>
-
-      {/* ROW 4: QUANTUM INSIGHTS */}
-      <div className="card">
-        <div className="q-concept-heading">
-          <span>Classical Butler-Volmer vs. Quantum Desolvation Tunneling</span>
-          <span className="q-pill-orange">KINETIC EVALUATION</span>
-        </div>
-        <table className="q-table-upgraded">
-          <thead>
-            <tr><th>Cryogenic Characteristic</th><th>Classical Butler-Volmer Kinetics</th><th>Quantum WKB Desolvation Model</th><th>Vehicle Cold-Start Impact</th></tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><b>Arctic Current Transport</b></td>
-              <td>Predicts complete current shutdown (&lt; 0.01 A/m²)</td>
-              <td style={{ color: 'var(--gr)', fontWeight: 700 }}>Non-zero tunneling current ({tunnel.quantumTunnelingCurrentDensityAM2.toFixed(1)} A/m²)</td>
-              <td>Explains why sub-zero cold-crank discharge is still physically possible.</td>
-            </tr>
-            <tr>
-              <td><b>Lithium Plating Prediction</b></td>
-              <td>Fails to model interfacial desolvation barrier</td>
-              <td style={{ color: 'var(--rd)', fontWeight: 700 }}>Explicit plating probability ({tunnel.metallicPlatingHazardRisk}%)</td>
-              <td>Prevents irreversible battery dendrite shorting during cold-weather regeneration.</td>
-            </tr>
-            <tr>
-              <td><b>Thermal Preconditioning</b></td>
-              <td>Heats pack uniformly to room temp</td>
-              <td style={{ color: 'var(--cy)', fontWeight: 700 }}>Targeted preheat to crossover T_c (-18°C)</td>
-              <td>Saves 40% cabin preconditioning energy during arctic commutes.</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <div className="q-ai-insight" style={{ marginTop: 14 }}>
-          <div className="q-ai-insight-title">AI CRYOGENIC BATTERY INSIGHT</div>
-          <div className="q-ai-insight-text">
-            At ambient temperature <b>{ambientT}°C</b> and overpotential <b>{overpotV.toFixed(2)} V</b>, the WKB tunneling transmission coefficient is <b>{tunnel.wkbTransmissionProbability.toExponential(2)}</b> across the <b>{tunnel.desolvationBarrierEv.toFixed(2)} eV</b> desolvation barrier. Because the pack is operating {ambientT < -18.4 ? 'below the crossover threshold T_c = {liveTc}°C' : 'in the crossover transition zone'}, the metallic plating risk is <b>{tunnel.metallicPlatingHazardRisk}%</b>. High-power DC fast charging should be strictly locked out until cell preheaters reach &gt; 0°C.
-          </div>
-        </div>
-
-        <div className="q-disclaimer">
-          Classical reduced-order simulation of WKB quantum mechanical tunneling across a sech²(x) desolvation potential well. No physical quantum processor executed.
-        </div>
-      </div>
-    </div>
-  );
+    </div>  );
 }
