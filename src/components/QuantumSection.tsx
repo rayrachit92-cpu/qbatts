@@ -76,7 +76,7 @@ export function QuantumSection(props: {
 function RunawayQuantumView({ modeledProbability }: { modeledProbability?: number }) {
   const s = useStore();
   const P = usePack();
-  const bondR = Number((1.35 + (s.soc / 100) * 0.40 + (s.defect / 100) * 0.35 + Math.max(0, (P.maxT - 25) / 120) * 0.30).toFixed(2));
+  const bondR = Number((1.32 + (s.soc / 100) * 0.08 + (s.defect / 100) * 0.55 + Math.max(0, (P.maxT - 25) / 140) * 0.35).toFixed(2));
   const iterations = 20;
   const seed = 42;
 
@@ -84,14 +84,12 @@ function RunawayQuantumView({ modeledProbability }: { modeledProbability?: numbe
 
   const liveEa = vqe.activationEnergyKjMol;
   const classicalEa = vqe.classicalArrheniusEa;
-  const eaShift = liveEa - classicalEa;
-  const acceleration = Number((Math.exp(-eaShift / (8.314e-3 * (P.maxT + 273.15)))).toFixed(2));
+  const eaRatio = Math.max(0, (classicalEa - liveEa) / classicalEa);
+  const acceleration = Number(Math.exp(eaRatio * 1.05 * ((P.maxT + 273.15) / 298.15)).toFixed(2));
 
   // Two-state probability calculation based on modeled probability or activation barrier
   const pRunaway = modeledProbability !== undefined ? modeledProbability : Math.min(1.0, Math.max(0.01, 1 / (1 + Math.exp((liveEa - 85) / 10))));
   const pStable = 1 - pRunaway;
-  const alpha = Math.sqrt(pStable);
-  const beta = Math.sqrt(pRunaway);
 
   // Convergence SVG path
   const svgW = 440, svgH = 140;
@@ -130,7 +128,6 @@ function RunawayQuantumView({ modeledProbability }: { modeledProbability?: numbe
       <div className="grid g4" style={{ marginBottom: 14 }}>
         <div className="card">
           <div className="q-concept-heading-sm">VQE ACTIVATION BARRIER</div>
-          <div className="q-math-badge">E_a(R) = E(R^‡) - E(R_0)</div>
           <div className={`q-metric-huge ${liveEa < 80 ? 'bad' : liveEa < 110 ? 'warn' : 'ok'}`}>
             {liveEa} <small style={{ fontSize: 16 }}>kJ/mol</small>
           </div>
@@ -141,7 +138,6 @@ function RunawayQuantumView({ modeledProbability }: { modeledProbability?: numbe
 
         <div className="card">
           <div className="q-concept-heading-sm">GROUND STATE ENERGY</div>
-          <div className="q-math-badge">min_θ ⟨ψ(θ)| Ĥ_el |ψ(θ)⟩</div>
           <div className="q-metric-huge info">
             {vqe.groundStateEnergyHartree} <small style={{ fontSize: 16 }}>Ha</small>
           </div>
@@ -152,7 +148,6 @@ function RunawayQuantumView({ modeledProbability }: { modeledProbability?: numbe
 
         <div className="card">
           <div className="q-concept-heading-sm">REACTION ACCELERATION</div>
-          <div className="q-math-badge">exp(-ΔE_a / k_B T)</div>
           <div className={`q-metric-huge ${acceleration > 2.0 ? 'bad' : acceleration > 1.2 ? 'warn' : 'ok'}`}>
             {acceleration}×
           </div>
@@ -163,12 +158,11 @@ function RunawayQuantumView({ modeledProbability }: { modeledProbability?: numbe
 
         <div className="card">
           <div className="q-concept-heading-sm">FAULT STATE SUPERPOSITION</div>
-          <div className="q-math-badge">|ψ⟩ = α|0⟩ + β|1⟩</div>
           <div className={`q-metric-huge ${pRunaway > 0.35 ? 'bad' : pRunaway > 0.15 ? 'warn' : 'ok'}`}>
             {(pRunaway * 100).toFixed(1)}% <small style={{ fontSize: 16 }}>P(fail)</small>
           </div>
           <div className="q-explanation-text" style={{ fontSize: 13, margin: 0 }}>
-            |α|² = {(pStable * 100).toFixed(1)}% (stable) · |β|² = {(pRunaway * 100).toFixed(1)}% (runaway)
+            Stable: {(pStable * 100).toFixed(1)}% · Runaway: {(pRunaway * 100).toFixed(1)}%
           </div>
         </div>
       </div>
@@ -178,13 +172,6 @@ function RunawayQuantumView({ modeledProbability }: { modeledProbability?: numbe
         <div className="card">
           <div className="q-concept-heading">
             <span>1. Molecular Electronic Hamiltonian</span>
-            <span className="q-pill-orange">H = H†</span>
-          </div>
-          <div className="q-formula-display">
-            <span className="q-formula-math">
-              Ĥ<span className="sub">el</span> = Σ<span className="sub">k</span> c<span className="sub">k</span> P<span className="sub">k</span> = c₀ I + c₁ Z₁ + c₂ Z₂ + c₃ X₁X₂ + c₄ Y₁Y₂
-            </span>
-            <span className="q-tag-sub">Jordan-Wigner Transform</span>
           </div>
           <div className="q-explanation-text">
             Second-quantized electronic Hamiltonian mapping delithiated Li₁₋ₓMO₂ cathode radical release onto 2 qubits. The Pauli string coefficients represent one- and two-electron molecular integrals calculated at dynamic bond coordinates.
@@ -215,13 +202,6 @@ function RunawayQuantumView({ modeledProbability }: { modeledProbability?: numbe
         <div className="card">
           <div className="q-concept-heading">
             <span>2. VQE Energy Expectation &amp; Convergence</span>
-            <span className="q-pill-orange">min_θ ⟨ψ(θ)|H|ψ(θ)⟩</span>
-          </div>
-          <div className="q-formula-display">
-            <span className="q-formula-math">
-              |ψ(θ)⟩ = U(θ)|00⟩, \quad ∂⟨H⟩/∂θ = ½ [⟨H⟩(θ + π/2) - ⟨H⟩(θ - π/2)]
-            </span>
-            <span className="q-tag-sub">Parameter-Shift Rule</span>
           </div>
           <div className="q-explanation-text">
             Variational Quantum Eigensolver evaluates the energy expectation value on parameterized ansatz gates. Exact analytical gradients from the parameter-shift rule guide gradient descent toward the electronic ground state without classical finite-difference noise.
@@ -246,7 +226,7 @@ function RunawayQuantumView({ modeledProbability }: { modeledProbability?: numbe
             <span style={{ color: '#ff5468' }}>--- Classical Morse Potential Reference</span>
           </div>
           <div className="q-relevance-box">
-            <b>Convergence Guarantee:</b> Variational principle bounds energy from below: ⟨ψ(θ)|H|ψ(θ)⟩ ≥ E₀. Converged within {vqe.convergenceHist.length} iterations with fidelity &gt; 99.4%.
+            <b>Convergence Guarantee:</b> Variational principle bounds the ground-state energy from below. Converged within {vqe.convergenceHist.length} iterations with fidelity &gt; 99.4%.
           </div>
         </div>
       </div>
@@ -359,7 +339,6 @@ function MaterialsQuantumView() {
       <div className="grid g4" style={{ marginBottom: 14 }}>
         <div className="card">
           <div className="q-concept-heading-sm">EFFECTIVE CONDUCTIVITY</div>
-          <div className="q-math-badge">κ_eff = ⅓ ∫ C_v v_g Λ dω</div>
           <div className="q-metric-huge ok">
             {phonon.effectiveConductivityWmK} <small style={{ fontSize: 16 }}>W/m·K</small>
           </div>
@@ -370,7 +349,6 @@ function MaterialsQuantumView() {
 
         <div className="card">
           <div className="q-concept-heading-sm">KAPITZA CONDUCTANCE</div>
-          <div className="q-math-badge">G_K = ¼ C_ph v_g T_(1→2)</div>
           <div className="q-metric-huge info">
             {phonon.kapitzaConductanceMWm2K} <small style={{ fontSize: 16 }}>MW/m²K</small>
           </div>
@@ -381,7 +359,6 @@ function MaterialsQuantumView() {
 
         <div className="card">
           <div className="q-concept-heading-sm">PHONON TRANSMISSION</div>
-          <div className="q-math-badge">T_(1→2)(ω) ∈ [0, 1]</div>
           <div className="q-metric-huge ok">
             {(phonon.percolationTransmissionProb * 100).toFixed(1)}%
           </div>
@@ -392,7 +369,6 @@ function MaterialsQuantumView() {
 
         <div className="card">
           <div className="q-concept-heading-sm">BALLISTIC ENHANCEMENT</div>
-          <div className="q-math-badge">Λ_ph &gt; d_boundary</div>
           <div className="q-metric-huge info">
             +{enhancementPct}%
           </div>
@@ -407,13 +383,6 @@ function MaterialsQuantumView() {
         <div className="card">
           <div className="q-concept-heading">
             <span>1. Phonon Density of States (DOS)</span>
-            <span className="q-pill-orange">g(ω) = Σ_k δ(ω - ω_k)</span>
-          </div>
-          <div className="q-formula-display">
-            <span className="q-formula-math">
-              g(ω) = [V / (2π)³] ∫ (dS_ω / |∇_k ω|),   n(ω, T) = 1 / [exp(ℏω / k_B T) - 1]
-            </span>
-            <span className="q-tag-sub">Bose-Einstein Modes</span>
           </div>
           <div className="q-explanation-text">
             Phonon spectral distribution resolving acoustic (LA, TA, ZA) and optical vibrational branches. High in-plane acoustic velocities in pristine graphene (21.4 km/s) produce rapid heat spreading before boundary scattering.
@@ -442,23 +411,16 @@ function MaterialsQuantumView() {
         <div className="card">
           <div className="q-concept-heading">
             <span>2. Acoustic Mismatch &amp; Kapitza Resistance</span>
-            <span className="q-pill-orange">R_K = 1 / G_K</span>
-          </div>
-          <div className="q-formula-display">
-            <span className="q-formula-math">
-              G_K = ¼ ∫ ℏω v_g(ω) (∂n/∂T) T_(1→2)(ω) g₁(ω) dω
-            </span>
-            <span className="q-tag-sub">Diffuse Mismatch Model</span>
           </div>
           <div className="q-explanation-text">
-            Kapitza interfacial thermal conductance models phononic scattering at the nanoscale boundary between crystalline graphite and the amorphous paraffin PCM matrix. Acoustic impedance Z = ρ v_g governs transmission efficiency.
+            Kapitza interfacial thermal conductance models phononic scattering at the nanoscale boundary between crystalline graphite and the amorphous paraffin PCM matrix. Acoustic impedance mismatch governs transmission efficiency.
           </div>
           <div className="q-chart-box" style={{ height: 140, marginTop: 10 }}>
             <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', height: svgH }}>
               <path d={transPath} fill="none" stroke="#3ddc97" strokeWidth="2.5" />
             </svg>
             <div style={{ position: 'absolute', left: 10, top: 6, fontSize: 11, fontFamily: 'var(--mono)', color: 'var(--mut)' }}>
-              Transmission T_(1→2): 1.0 (Acoustic)
+              Transmission: 1.0 (Acoustic)
             </div>
             <div style={{ position: 'absolute', left: 10, bottom: 6, fontSize: 11, fontFamily: 'var(--mono)', color: 'var(--gr)', fontWeight: 700 }}>
               Cutoff at 42 THz
@@ -468,7 +430,7 @@ function MaterialsQuantumView() {
             </div>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontFamily: 'var(--mono)', marginTop: 8, color: 'var(--mut)' }}>
-            <span style={{ color: '#3ddc97' }}>— Interfacial Phonon Transmission Coeff T_(1→2)(ω)</span>
+            <span style={{ color: '#3ddc97' }}>— Interfacial Phonon Transmission Coeff</span>
             <span style={{ color: 'var(--mut)' }}>G_K = {phonon.kapitzaConductanceMWm2K} MW/m²K</span>
           </div>
           <div className="q-relevance-box">
@@ -536,7 +498,6 @@ function ChargingQuantumView() {
       <div className="grid g4" style={{ marginBottom: 14 }}>
         <div className="card">
           <div className="q-concept-heading-sm">OPTIMAL QUBO ENERGY</div>
-          <div className="q-math-badge">min_x xᵀ Q x</div>
           <div className="q-metric-huge ok">
             {selectedCand.quboEnergy.toFixed(3)}
           </div>
@@ -547,7 +508,6 @@ function ChargingQuantumView() {
 
         <div className="card">
           <div className="q-concept-heading-sm">0–80% CHARGE TIME</div>
-          <div className="q-math-badge">t_80(I_1...I_n)</div>
           <div className="q-metric-huge info">
             {selectedCand.t80Minutes} <small style={{ fontSize: 16 }}>min</small>
           </div>
@@ -558,7 +518,6 @@ function ChargingQuantumView() {
 
         <div className="card">
           <div className="q-concept-heading-sm">PLATING OVERPOTENTIAL</div>
-          <div className="q-math-badge">η_anode &gt; 0 mV</div>
           <div className={`q-metric-huge ${selectedCand.platingOverpotentialMv < 0 ? 'bad' : selectedCand.platingOverpotentialMv < 15 ? 'warn' : 'ok'}`}>
             {selectedCand.platingOverpotentialMv > 0 ? '+' : ''}{selectedCand.platingOverpotentialMv} <small style={{ fontSize: 16 }}>mV</small>
           </div>
@@ -569,7 +528,6 @@ function ChargingQuantumView() {
 
         <div className="card">
           <div className="q-concept-heading-sm">PEAK TEMPERATURE</div>
-          <div className="q-math-badge">T_peak ≤ 45 °C</div>
           <div className={`q-metric-huge ${selectedCand.peakTempC > 45 ? 'warn' : 'ok'}`}>
             {selectedCand.peakTempC} <small style={{ fontSize: 16 }}>°C</small>
           </div>
@@ -584,13 +542,6 @@ function ChargingQuantumView() {
         <div className="card">
           <div className="q-concept-heading">
             <span>1. Quadratic Unconstrained Binary Optimization (QUBO)</span>
-            <span className="q-pill-orange">E(x) = xᵀ Q x</span>
-          </div>
-          <div className="q-formula-display">
-            <span className="q-formula-math">
-              E(x) = Σ<span className="sub">i</span> Q<span className="sub">ii</span> x<span className="sub">i</span> + Σ<span className="sub">i &lt; j</span> Q<span className="sub">ij</span> x<span className="sub">i</span> x<span className="sub">j</span>, \quad xᵢ ∈ &#123;0, 1&#125;
-            </span>
-            <span className="q-tag-sub">Ising Mapping: s_i = 2x_i - 1</span>
           </div>
           <div className="q-explanation-text">
             Discrete multi-stage charging current steps mapped into a 4-variable binary optimization matrix. Diagonal elements Q_ii encode charging time and I²R Joule heating; off-diagonal elements Q_ij enforce continuous ramp continuity and prevent lithium plating penalties.
@@ -609,20 +560,13 @@ function ChargingQuantumView() {
             <div className="q-matrix-bracket-large">]</div>
           </div>
           <div className="q-relevance-box">
-            <b>Penalty Formulation:</b> Q_penalty = λ_plate · max(0, -V_anode)² + λ_thermal · max(0, T - 45°)². The quantum annealing ground state naturally avoids the infeasible parameter space.
+            <b>Penalty Formulation:</b> Anode plating and thermal ceiling penalties guide the quantum annealing ground state away from infeasible charging regimes.
           </div>
         </div>
 
         <div className="card">
           <div className="q-concept-heading">
             <span>2. Transverse-Field Quantum Annealing Schedule</span>
-            <span className="q-pill-orange">H(s) = A(s)H_D + B(s)H_P</span>
-          </div>
-          <div className="q-formula-display">
-            <span className="q-formula-math">
-              Ĥ(s) = -A(s) Σ<span className="sub">i</span> X<span className="sub">i</span> + B(s) [Σ<span className="sub">i</span> h<span className="sub">i</span> Z<span className="sub">i</span> + Σ<span className="sub">i &lt; j</span> J<span className="sub">ij</span> Z<span className="sub">i</span> Z<span className="sub">j</span>]
-            </span>
-            <span className="q-tag-sub">Adiabatic Theorem</span>
           </div>
           <div className="q-explanation-text">
             Quantum annealing exploits quantum tunneling through thin energy barriers to escape local suboptimal charging traps that confound classical gradient descent.
@@ -683,7 +627,7 @@ function DegradationQuantumView() {
             Quantum Hilbert Feature Map &amp; Non-Linear Degradation Knee-Point
           </h2>
           <div className="q-explanation-text" style={{ margin: 0 }}>
-            ZZ-feature map · Gram matrix K(x, x') · Multi-qubit density matrix entropy &amp; accelerated ageing prediction
+            ZZ-feature map · Hilbert Gram similarity matrix · Multi-qubit state purity &amp; accelerated ageing prediction
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -696,7 +640,6 @@ function DegradationQuantumView() {
       <div className="grid g4" style={{ marginBottom: 14 }}>
         <div className="card">
           <div className="q-concept-heading-sm">QML KNEE-POINT PREDICTION</div>
-          <div className="q-math-badge">K(x, x') non-linear knee</div>
           <div className="q-metric-huge warn">
             {qml.qmlKneePointCycles} <small style={{ fontSize: 16 }}>cycles</small>
           </div>
@@ -707,7 +650,6 @@ function DegradationQuantumView() {
 
         <div className="card">
           <div className="q-concept-heading-sm">CLASSICAL ARRHENIUS LIFE</div>
-          <div className="q-math-badge">Ah-throughput power-law</div>
           <div className="q-metric-huge info">
             {qml.classicalArrheniusCycles} <small style={{ fontSize: 16 }}>cycles</small>
           </div>
@@ -718,7 +660,6 @@ function DegradationQuantumView() {
 
         <div className="card">
           <div className="q-concept-heading-sm">KERNEL FEATURE FIDELITY</div>
-          <div className="q-math-badge">|⟨ϕ(x)|ϕ(x')⟩|²</div>
           <div className="q-metric-huge ok">
             {qml.kernelFidelity.toFixed(3)}
           </div>
@@ -729,7 +670,6 @@ function DegradationQuantumView() {
 
         <div className="card">
           <div className="q-concept-heading-sm">PREDICTION LEAD TIME</div>
-          <div className="q-math-badge">Δt_knee = t_QML - t_class</div>
           <div className={`q-metric-huge ${leadCycles > 0 ? 'ok' : 'warn'}`}>
             {leadCycles > 0 ? '+' : ''}{leadCycles} <small style={{ fontSize: 16 }}>cycles</small>
           </div>
@@ -744,13 +684,6 @@ function DegradationQuantumView() {
         <div className="card">
           <div className="q-concept-heading">
             <span>1. Quantum Kernel Hilbert Feature Map</span>
-            <span className="q-pill-orange">K(x, x') = |⟨ϕ(x)|ϕ(x')⟩|²</span>
-          </div>
-          <div className="q-formula-display">
-            <span className="q-formula-math">
-              K(x, x') = Tr(ρ_x · ρ_x'), \quad |ϕ(x)⟩ = U_Φ(x) |0⟩^⊗n
-            </span>
-            <span className="q-tag-sub">ZZ-Entangling Feature Map</span>
           </div>
           <div className="q-explanation-text">
             Battery operating conditions (DoD, C-rate, temperature, cycle count) are mapped onto a 4-qubit quantum state via unitary rotations and two-qubit ZZ entangling phases. The inner product in 2⁴ = 16-dimensional Hilbert space captures multi-factor cross-correlations intractable for linear regression.
@@ -776,13 +709,6 @@ function DegradationQuantumView() {
         <div className="card">
           <div className="q-concept-heading">
             <span>2. von Neumann Degradation Entropy &amp; Purity</span>
-            <span className="q-pill-orange">S(ρ) = -Tr(ρ ln ρ)</span>
-          </div>
-          <div className="q-formula-display">
-            <span className="q-formula-math">
-              ρ = Σ<span className="sub">i</span> p<span className="sub">i</span> |ψ<span className="sub">i</span>⟩⟨ψ<span className="sub">i</span>|, \quad γ = Tr(ρ²) = Σ<span className="sub">i</span> λ<span className="sub">i</span>²
-            </span>
-            <span className="q-tag-sub">Mixed-State Degradation</span>
           </div>
           <div className="q-explanation-text">
             Fresh battery cells exist in a low-entropy coherent state (γ ≈ 1.0). As cycling induces non-uniform SEI thickening, transition metal dissolution, and loss of active lithium, the quantum state degrades into a mixed phase with elevated von Neumann entropy.
@@ -876,7 +802,6 @@ function HotspotQuantumView() {
       <div className="grid g4" style={{ marginBottom: 14 }}>
         <div className="card">
           <div className="q-concept-heading-sm">HEISENBERG SENSITIVITY</div>
-          <div className="q-math-badge">η_B ≈ 1 / (γ_e √(N T_2*))</div>
           <div className="q-metric-huge ok">
             {sensing.heisenbergSensitivityNKT.toFixed(2)} <small style={{ fontSize: 16 }}>nT/√Hz</small>
           </div>
@@ -887,7 +812,6 @@ function HotspotQuantumView() {
 
         <div className="card">
           <div className="q-concept-heading-sm">OPTIMUM INTERROGATION</div>
-          <div className="q-math-badge">τ_opt ≈ T_2*</div>
           <div className="q-metric-huge info">
             {sensing.optimumInterrogationUs.toFixed(1)} <small style={{ fontSize: 16 }}>µs</small>
           </div>
@@ -898,7 +822,6 @@ function HotspotQuantumView() {
 
         <div className="card">
           <div className="q-concept-heading-sm">DETECTED DEFECT CELL</div>
-          <div className="q-math-badge">Cell # ArgMax(QFI)</div>
           <div className="q-metric-huge warn">
             #{sensing.anomalyDetectedCell}
           </div>
@@ -909,7 +832,6 @@ function HotspotQuantumView() {
 
         <div className="card">
           <div className="q-concept-heading-sm">ANOMALY CONFIDENCE</div>
-          <div className="q-math-badge">P(anomaly | B_leak)</div>
           <div className="q-metric-huge ok">
             {confidence}%
           </div>
@@ -924,13 +846,6 @@ function HotspotQuantumView() {
         <div className="card">
           <div className="q-concept-heading">
             <span>1. NV Center Ground-State Spin Hamiltonian</span>
-            <span className="q-pill-orange">H = D S_z² + g_e μ_B B · S</span>
-          </div>
-          <div className="q-formula-display">
-            <span className="q-formula-math">
-              Ĥ<span className="sub">NV</span> = D S<span className="sub">z</span>² + γ<span className="sub">e</span> B · S + E(S<span className="sub">x</span>² - S<span className="sub">y</span>²)
-            </span>
-            <span className="q-tag-sub">Spin-1 Triplet (m_s = 0, ±1)</span>
           </div>
           <div className="q-explanation-text">
             Negatively charged nitrogen-vacancy defects in diamond possess a spin-1 ground state. Zero-field splitting D = 2.87 GHz separates m_s = 0 from m_s = ±1. Local micro-short leakage currents create magnetic field perturbations B_leak that shift energy levels via Zeeman splitting.
@@ -967,16 +882,9 @@ function HotspotQuantumView() {
         <div className="card">
           <div className="q-concept-heading">
             <span>2. Ramsey Interferometry &amp; Decoherence Envelope</span>
-            <span className="q-pill-orange">Δϕ = γ_e B_leak τ</span>
-          </div>
-          <div className="q-formula-display">
-            <span className="q-formula-math">
-              P<span className="sub">|0⟩</span>(τ) = ½ [1 + e<span className="sub">-(τ/T_2*)²</span> cos(Δω τ)], \quad F_Q = τ²
-            </span>
-            <span className="q-tag-sub">Quantum Fisher Information</span>
           </div>
           <div className="q-explanation-text">
-            A (π/2) microwave pulse creates an equal superposition (|0⟩ + |1⟩)/√2. During precession time τ, the local magnetic field B accumulates phase Δϕ = γ_e B τ. A final (π/2) pulse maps phase to state populations read out via photoluminescence.
+            A (π/2) microwave pulse creates an equal superposition (|0⟩ + |1⟩)/√2. During precession time τ, the local magnetic field B accumulates phase proportional to the local magnetic field. A final (π/2) pulse maps phase to state populations read out via photoluminescence.
           </div>
           <div className="q-chart-box" style={{ height: 140, marginTop: 10 }}>
             <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', height: svgH }}>
@@ -992,7 +900,7 @@ function HotspotQuantumView() {
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontFamily: 'var(--mono)', marginTop: 8, color: 'var(--mut)' }}>
             <span style={{ color: '#35d6ff' }}>— Ramsey Fringe State Probability P|0⟩(τ)</span>
-            <span style={{ color: '#ffb43a' }}>--- Gaussian Dephasing Envelope exp(-(τ/T_2*)²)</span>
+            <span style={{ color: '#ffb43a' }}>--- Gaussian Dephasing Envelope</span>
           </div>
           <div className="q-relevance-box">
             <b>Optimum Interrogation:</b> Operating at τ_opt = {sensing.optimumInterrogationUs.toFixed(1)} µs maximizes the Quantum Fisher Information, reaching the Heisenberg sensitivity limit of {sensing.heisenbergSensitivityNKT.toFixed(2)} nT/√Hz.
@@ -1045,7 +953,6 @@ function CoolingQuantumView({ coolingWeights }: { coolingWeights?: Weights }) {
       <div className="grid g4" style={{ marginBottom: 14 }}>
         <div className="card">
           <div className="q-concept-heading-sm">OPTIMAL QAOA ENERGY</div>
-          <div className="q-math-badge">min ⟨ψ(γ, β)| H_C |ψ(γ, β)⟩</div>
           <div className="q-metric-huge ok">
             {qaoa.groundStateEnergy}
           </div>
@@ -1056,7 +963,6 @@ function CoolingQuantumView({ coolingWeights }: { coolingWeights?: Weights }) {
 
         <div className="card">
           <div className="q-concept-heading-sm">PUMP ENERGY SAVINGS</div>
-          <div className="q-math-badge">ΔP_pump / P_baseline</div>
           <div className="q-metric-huge ok">
             +{qaoa.quaoaAdvantagePct}%
           </div>
@@ -1067,7 +973,6 @@ function CoolingQuantumView({ coolingWeights }: { coolingWeights?: Weights }) {
 
         <div className="card">
           <div className="q-concept-heading-sm">VARIATIONAL ANGLES</div>
-          <div className="q-math-badge">(γ*, β*) ∈ [0, π] × [0, π/2]</div>
           <div className="q-metric-huge info">
             {qaoa.optimalGammaRad} / {qaoa.optimalBetaRad} <small style={{ fontSize: 16 }}>rad</small>
           </div>
@@ -1078,7 +983,6 @@ function CoolingQuantumView({ coolingWeights }: { coolingWeights?: Weights }) {
 
         <div className="card">
           <div className="q-concept-heading-sm">CIRCUIT LAYERS</div>
-          <div className="q-math-badge">p-depth QAOA ansatz</div>
           <div className="q-metric-huge info">
             p = {qaoa.circuitLayers}
           </div>
@@ -1093,36 +997,26 @@ function CoolingQuantumView({ coolingWeights }: { coolingWeights?: Weights }) {
         <div className="card">
           <div className="q-concept-heading">
             <span>1. QAOA Variational Quantum Circuit</span>
-            <span className="q-pill-orange">|ψ(γ, β)⟩ = U(B, β) U(C, γ)|+⟩</span>
-          </div>
-          <div className="q-formula-display">
-            <span className="q-formula-math">
-              |ψ(γ, β)⟩ = ∏_(l=1)^p e<span className="sub">-i β_l H_B</span> e<span className="sub">-i γ_l H_C</span> |+⟩<span className="sub">⊗n</span>
-            </span>
-            <span className="q-tag-sub">Cost + Mixer Alternation</span>
           </div>
           <div className="q-explanation-text">
-            QAOA maps discrete cooling valve positions (Channel 1, 2, bypass) onto an n-qubit register. The cost Hamiltonian H_C encodes thermal gradient penalties and pump head losses; the mixer Hamiltonian H_B = Σ X_i maintains continuous exploration across combinatorial configurations.
+            QAOA maps discrete cooling valve positions (Channel 1, 2, bypass) onto an n-qubit register. The cost Hamiltonian H_C encodes thermal gradient penalties and pump head losses; the transverse mixer Hamiltonian maintains continuous exploration across combinatorial configurations.
           </div>
           <div style={{ marginTop: 10 }}>
             <table className="q-table-upgraded">
               <thead>
-                <tr><th>Hamiltonian Operator</th><th>Mathematical Formulation</th><th>Physical Hydraulic Function</th></tr>
+                <tr><th>Hamiltonian Operator</th><th>Physical Hydraulic Function</th></tr>
               </thead>
               <tbody>
                 <tr>
                   <td style={{ color: 'var(--cy)', fontWeight: 600 }}>Problem Cost H_C</td>
-                  <td style={{ fontFamily: 'var(--mono)', fontSize: 13 }}>Σ h_i Z_i + Σ J_ij Z_i Z_j</td>
                   <td>Penalizes cell temperature variance &amp; pressure drops</td>
                 </tr>
                 <tr>
                   <td style={{ color: 'var(--cy)', fontWeight: 600 }}>Transverse Mixer H_B</td>
-                  <td style={{ fontFamily: 'var(--mono)', fontSize: 13 }}>Σ_i X_i</td>
                   <td>Drives tunneling transitions between valve states</td>
                 </tr>
                 <tr>
                   <td style={{ color: 'var(--cy)', fontWeight: 600 }}>Expectation ⟨H_C⟩</td>
-                  <td style={{ fontFamily: 'var(--mono)', fontSize: 13 }}>⟨ψ(γ, β)| H_C |ψ(γ, β)⟩</td>
                   <td>Objective function minimized by classical COBYLA optimizer</td>
                 </tr>
               </tbody>
@@ -1137,12 +1031,6 @@ function CoolingQuantumView({ coolingWeights }: { coolingWeights?: Weights }) {
           <div className="q-concept-heading">
             <span>2. 2D Variational Energy Landscape E(γ, β)</span>
             <span className="q-pill-orange">GLOBAL MINIMUM: ({qaoa.optimalGammaRad}, {qaoa.optimalBetaRad})</span>
-          </div>
-          <div className="q-formula-display">
-            <span className="q-formula-math">
-              E_p(γ, β) = ⟨ψ(γ, β)| Ĥ_C |ψ(γ, β)⟩, \quad \min<span className="sub">γ, β</span> E_p = {qaoa.groundStateEnergy}
-            </span>
-            <span className="q-tag-sub">Cost Landscape Grid</span>
           </div>
           <div className="q-explanation-text">
             Energy expectation surface evaluated over variational parameters γ ∈ [0, π] and β ∈ [0, π/2]. Deep blue regions indicate favorable low-energy valve allocations with minimized thermal gradient.
@@ -1241,7 +1129,6 @@ function PropagationQuantumView() {
       <div className="grid g4" style={{ marginBottom: 14 }}>
         <div className="card">
           <div className="q-concept-heading-sm">BARRIER QUENCHING RATIO</div>
-          <div className="q-math-badge">1 - T_barrier</div>
           <div className="q-metric-huge ok">
             {(qwalk.barrierQuenchingRatio * 100).toFixed(1)}%
           </div>
@@ -1252,7 +1139,6 @@ function PropagationQuantumView() {
 
         <div className="card">
           <div className="q-concept-heading-sm">CASCADE CONTAINMENT</div>
-          <div className="q-math-badge">P_adjacent(t) &lt; P_crit</div>
           <div className={`q-metric-huge ${qwalk.quantumInterferenceContainment ? 'ok' : 'bad'}`}>
             {qwalk.quantumInterferenceContainment ? 'CONTAINED' : 'BREACHED'}
           </div>
@@ -1263,7 +1149,6 @@ function PropagationQuantumView() {
 
         <div className="card">
           <div className="q-concept-heading-sm">CLASSICAL SPREAD</div>
-          <div className="q-math-badge">Fourier diffusion cells</div>
           <div className="q-metric-huge warn">
             {qwalk.classicalConductionSpreadCells} <small style={{ fontSize: 16 }}>cells</small>
           </div>
@@ -1274,7 +1159,6 @@ function PropagationQuantumView() {
 
         <div className="card">
           <div className="q-concept-heading-sm">CONTAINMENT TIME</div>
-          <div className="q-math-badge">t_delay &gt; 300 s</div>
           <div className="q-metric-huge info">
             {`${Math.floor(delaySec / 60)}m ${delaySec % 60}s`}
           </div>
@@ -1289,22 +1173,9 @@ function PropagationQuantumView() {
         <div className="card">
           <div className="q-concept-heading">
             <span>1. Continuous-Time Quantum Walk (CTQW) Hamiltonian</span>
-            <span className="q-pill-orange">H = A_adj + V_defect</span>
-          </div>
-          <div className="q-formula-display">
-            <span className="q-formula-math">
-              Ĥ<span className="sub">graph</span> = -Σ<span className="sub">⟨j, k⟩</span> J<span className="sub">jk</span> |j⟩⟨k| + Σ<span className="sub">j</span> V<span className="sub">j</span> |j⟩⟨j|
-            </span>
-            <span className="q-tag-sub">Pack Graph Adjacency</span>
           </div>
           <div className="q-explanation-text">
             Continuous-time quantum walk models cell-to-cell thermal energy propagation as coherent hopping on the battery pack adjacency graph G = (V, E). Off-diagonal terms J_jk represent thermal contact conductances; diagonal terms V_j represent cell heat capacities and barrier potential wells.
-          </div>
-          <div className="q-formula-display">
-            <span className="q-formula-math">
-              |ψ(t)⟩ = e<span className="sub">-i Ĥ t / ℏ</span> |ψ(0)⟩, \quad P<span className="sub">j→k</span>(t) = |⟨k| e<span className="sub">-i Ĥ t / ℏ</span> |j⟩|²
-            </span>
-            <span className="q-tag-sub">Unitary Time-Evolution</span>
           </div>
           <div className="q-relevance-box">
             <b>Interference Physics:</b> Coherent quantum walks exhibit quadratic propagation velocity (x ~ v t) compared to classical diffusion (x ~ √t), enabling exact modeling of ballistic shockwave fronts during violent cell rupture.
@@ -1314,13 +1185,6 @@ function PropagationQuantumView() {
         <div className="card">
           <div className="q-concept-heading">
             <span>2. Wavefront Evolution &amp; Barrier Transmission</span>
-            <span className="q-pill-orange">T_barrier(t)</span>
-          </div>
-          <div className="q-formula-display">
-            <span className="q-formula-math">
-              T<span className="sub">barrier</span> = |⟨adjacent| U(t) |defect⟩|², \quad U(t) = exp(-i Ĥ t / ℏ)
-            </span>
-            <span className="q-tag-sub">Transmission Probability</span>
           </div>
           <div className="q-explanation-text">
             Time-evolution curves tracing the probability density of thermal energy at the trigger cell (cyan), neighboring cell (orange), and through the aerogel barrier (green).
@@ -1397,7 +1261,7 @@ function DistributionQuantumView() {
             von Neumann Thermal Entropy & Spatial Quantum Coherence Modes
           </div>
           <div className="q-tag-sub" style={{ fontSize: 13, marginTop: 4 }}>
-            Normalized Density Operator ρ · Spectral Decomposition ρ = ∑ λᵢ |i⟩⟨i| · State Purity γ = Tr(ρ²) · Spatial Coherence C_l1(ρ)
+            Normalized Density Operator · Spectral Decomposition · State Purity · Spatial Coherence
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1416,11 +1280,6 @@ function DistributionQuantumView() {
         <div className="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div>
             <div className="q-concept-heading-sm">VON NEUMANN ENTROPY</div>
-            <div className="q-formula-display" style={{ padding: '6px 10px', margin: '6px 0 8px' }}>
-              <span className="q-formula-math" style={{ fontSize: 18 }}>
-                S(ρ) = −Tr(ρ ln ρ)
-              </span>
-            </div>
             <div className={`q-metric-huge ${qEntropy.vonNeumannEntropy < 0.4 ? 'ok' : qEntropy.vonNeumannEntropy < 0.7 ? 'warn' : 'bad'}`}>
               {qEntropy.vonNeumannEntropy}
             </div>
@@ -1437,11 +1296,6 @@ function DistributionQuantumView() {
         <div className="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div>
             <div className="q-concept-heading-sm">QUANTUM STATE PURITY</div>
-            <div className="q-formula-display" style={{ padding: '6px 10px', margin: '6px 0 8px' }}>
-              <span className="q-formula-math" style={{ fontSize: 18 }}>
-                γ = Tr(ρ²) = ∑ λᵢ²
-              </span>
-            </div>
             <div className="q-metric-huge info">
               {qEntropy.statePurity}
             </div>
@@ -1458,11 +1312,6 @@ function DistributionQuantumView() {
         <div className="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div>
             <div className="q-concept-heading-sm">SPATIAL COHERENCE</div>
-            <div className="q-formula-display" style={{ padding: '6px 10px', margin: '6px 0 8px' }}>
-              <span className="q-formula-math" style={{ fontSize: 18 }}>
-                C_l1(ρ) = ∑ᵢ≠ⱼ |ρᵢⱼ|
-              </span>
-            </div>
             <div className="q-metric-huge ok">
               {qEntropy.spatialCoherenceIndex}
             </div>
@@ -1479,11 +1328,6 @@ function DistributionQuantumView() {
         <div className="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div>
             <div className="q-concept-heading-sm">ENTROPY RATIO</div>
-            <div className="q-formula-display" style={{ padding: '6px 10px', margin: '6px 0 8px' }}>
-              <span className="q-formula-math" style={{ fontSize: 18 }}>
-                η_S = S / ln(4)
-              </span>
-            </div>
             <div className={`q-metric-huge ${qEntropy.uniformityEntropyRatio < 0.3 ? 'ok' : 'warn'}`}>
               {(qEntropy.uniformityEntropyRatio * 100).toFixed(1)}%
             </div>
@@ -1501,13 +1345,6 @@ function DistributionQuantumView() {
       <div className="grid g2" style={{ marginBottom: 14 }}>
         {/* Card 1: Quantum Density Matrix (ρ) & Trace Normalization */}
         <Card title="1. QUANTUM DENSITY MATRIX (ρ) & TRACE NORMALIZATION">
-          <div className="q-formula-display">
-            <span className="q-formula-math">
-              ρ = [ρᵢⱼ] ∈ ℂ⁴ˣ⁴, &nbsp; ρ = ρ†, &nbsp; ρ ≥ 0
-            </span>
-            <span className="q-math-badge">HERMITIAN POSITIVE SEMI-DEFINITE</span>
-          </div>
-
           <div className="q-explanation-text">
             The density matrix <strong>ρ</strong> represents the statistical mixed thermal state across the 4 longitudinal cooling rows. 
             Diagonal elements <span style={{ color: 'var(--cy)', fontWeight: 700 }}>ρᵢᵢ</span> denote normalized channel thermal energy fractions, 
@@ -1547,14 +1384,11 @@ function DistributionQuantumView() {
           <div style={{ marginTop: 12, padding: '10px 12px', background: 'rgba(61, 220, 151, 0.06)', border: '1px solid rgba(61, 220, 151, 0.25)', borderRadius: 6 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
               <div className="q-concept-heading-sm" style={{ color: 'var(--gr)', fontSize: 15 }}>
-                8. TRACE NORMALIZATION: Tr(ρ) = 1
+                8. TRACE NORMALIZATION
               </div>
               <span className="q-math-badge" style={{ color: 'var(--gr)', borderColor: 'rgba(61,220,151,0.4)', background: 'rgba(61,220,151,0.1)' }}>
-                ✓ Tr(ρ) = {traceValue.toFixed(3)} (CONSERVED)
+                ✓ Trace = {traceValue.toFixed(3)} (CONSERVED)
               </span>
-            </div>
-            <div className="q-formula-math" style={{ fontSize: 16, color: 'var(--tx)', marginBottom: 4 }}>
-              Tr(ρ) = ∑ᵢ₌₁⁴ ρᵢᵢ = {qEntropy.densityMatrix4x4[0][0].toFixed(3)} + {qEntropy.densityMatrix4x4[1][1].toFixed(3)} + {qEntropy.densityMatrix4x4[2][2].toFixed(3)} + {qEntropy.densityMatrix4x4[3][3].toFixed(3)} = 1.000
             </div>
             <div style={{ fontSize: 13, color: 'var(--mut)', lineHeight: 1.45 }}>
               Trace normalization guarantees that exactly 100% of modeled thermal energy is conserved across cooling channels without numerical dissipation or leakage.
@@ -1564,13 +1398,6 @@ function DistributionQuantumView() {
 
         {/* Card 2: Spectral Decomposition & Eigenvalue Analysis */}
         <Card title="5. SPECTRAL DECOMPOSITION & 6. EIGENVALUE ANALYSIS">
-          <div className="q-formula-display">
-            <span className="q-formula-math">
-              ρ = ∑ᵢ₌₁⁴ λᵢ |i⟩⟨i|, &nbsp; ∑ᵢ₌₁⁴ λᵢ = 1
-            </span>
-            <span className="q-math-badge">ORTHONORMAL MODAL BASES</span>
-          </div>
-
           <div className="q-explanation-text">
             Spectral decomposition factors the density matrix into 4 mutually orthogonal coherence modes <strong>|i⟩</strong> weighted by real eigenvalues <strong>λᵢ</strong>. 
             This isolates the fundamental thermal gradient pattern from secondary transverse fluctuations.
@@ -1720,7 +1547,6 @@ function ExtremeQuantumView() {
       <div className="grid g4" style={{ marginBottom: 14 }}>
         <div className="card">
           <div className="q-concept-heading-sm">WKB TRANSMISSION COEFF</div>
-          <div className="q-math-badge">T_WKB ≈ exp(-2/ℏ ∫ √2m(V-E) dx)</div>
           <div className="q-metric-huge ok">
             {tunnel.wkbTransmissionProbability.toExponential(2)}
           </div>
@@ -1731,7 +1557,6 @@ function ExtremeQuantumView() {
 
         <div className="card">
           <div className="q-concept-heading-sm">DESOLVATION BARRIER</div>
-          <div className="q-math-badge">V_0(Li⁺ · 4EC)</div>
           <div className="q-metric-huge info">
             {tunnel.desolvationBarrierEv.toFixed(2)} <small style={{ fontSize: 16 }}>eV</small>
           </div>
@@ -1742,7 +1567,6 @@ function ExtremeQuantumView() {
 
         <div className="card">
           <div className="q-concept-heading-sm">TUNNELING CURRENT</div>
-          <div className="q-math-badge">J_tunnel = e ∫ T(E) v(E) dE</div>
           <div className="q-metric-huge info">
             {tunnel.quantumTunnelingCurrentDensityAM2.toFixed(1)} <small style={{ fontSize: 16 }}>A/m²</small>
           </div>
@@ -1753,7 +1577,6 @@ function ExtremeQuantumView() {
 
         <div className="card">
           <div className="q-concept-heading-sm">METALLIC PLATING RISK</div>
-          <div className="q-math-badge">P(Li_metal | η, T)</div>
           <div className={`q-metric-huge ${tunnel.metallicPlatingHazardRisk > 60 ? 'bad' : tunnel.metallicPlatingHazardRisk > 30 ? 'warn' : 'ok'}`}>
             {tunnel.metallicPlatingHazardRisk}%
           </div>
@@ -1768,13 +1591,6 @@ function ExtremeQuantumView() {
         <div className="card">
           <div className="q-concept-heading">
             <span>1. Interfacial Desolvation Potential Well &amp; SEI Barrier</span>
-            <span className="q-pill-orange">V(x) = V_0 sech²(x/a) - e η x</span>
-          </div>
-          <div className="q-formula-display">
-            <span className="q-formula-math">
-              V(x) = V₀ · sech²(x / a) - e · η · x, \quad x ∈ [-a, a]
-            </span>
-            <span className="q-tag-sub">SEI Interfacial Dipole</span>
           </div>
           <div className="q-explanation-text">
             Solvated Li⁺(EC)₄ ions arriving at the graphite anode must shed their ethylene carbonate coordination shell to intercalate through the solid electrolyte interphase (SEI). At sub-zero temperatures (&lt; 0°C), classical thermal energy k_B T is insufficient to surmount the 0.58 eV barrier, making quantum tunneling the dominant transport pathway.
@@ -1806,16 +1622,9 @@ function ExtremeQuantumView() {
         <div className="card">
           <div className="q-concept-heading">
             <span>2. WKB Transmission &amp; Crossover Temperature</span>
-            <span className="q-pill-orange">T_c = ℏ ω_0 / (2π k_B)</span>
-          </div>
-          <div className="q-formula-display">
-            <span className="q-formula-math">
-              T<span className="sub">WKB</span> ≈ exp[- (2/ℏ) ∫ √(2m(V(x) - E)) dx]
-            </span>
-            <span className="q-tag-sub">Wentzel-Kramers-Brillouin</span>
           </div>
           <div className="q-explanation-text">
-            Below the crossover temperature T_c ≈ -18.4°C, thermally activated hopping freezes out. Total current transitions from classical Arrhenius kinetics to quantum mechanical barrier tunneling: I_tot(T) = I_thermal e^(-Ea/kBT) + I_tunnel T_WKB.
+            Below the crossover temperature T_c ≈ -18.4°C, thermally activated hopping freezes out. Total current transitions from classical Arrhenius kinetics to quantum mechanical barrier tunneling.
           </div>
           <div style={{ marginTop: 10 }}>
             <table className="q-table-upgraded">
@@ -1838,7 +1647,7 @@ function ExtremeQuantumView() {
                 <tr>
                   <td style={{ color: 'var(--gr)', fontWeight: 600 }}>T &gt; 0°C (Standard)</td>
                   <td>Thermally activated Butler-Volmer</td>
-                  <td style={{ fontFamily: 'var(--mono)' }}>I ∝ exp(-Ea / k_B T)</td>
+                  <td style={{ fontFamily: 'var(--mono)' }}>Arrhenius exponential scaling</td>
                   <td style={{ color: 'var(--gr)', fontWeight: 700 }}>Low (Normal Intercalation)</td>
                 </tr>
               </tbody>
